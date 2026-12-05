@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react'
+import { get, put, post, setToken } from '../api.js'
+import { useAuth } from '../auth.jsx'
+import { useFetch, Loading, ErrorMsg, inr, fmtDate } from '../ui.jsx'
+
+export function InsuranceProfile() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Policy />
+      <Profile />
+      <Claims />
+      <ChangePassword />
+    </div>
+  )
+}
+
+function Policy() {
+  const [f, setF] = useState(null)
+  const [err, setErr] = useState('')
+  const [ok, setOk] = useState(false)
+  useEffect(() => {
+    get('/insurance/policy').then((p) => setF(p ?? { provider: '', policy_number: '', member_id: '', valid_until: '' })).catch((e) => setErr(e.message))
+  }, [])
+  if (!f) return <Loading error={err} />
+  const set = (k) => (e) => { setOk(false); setF({ ...f, [k]: e.target.value }) }
+  const save = async (e) => {
+    e.preventDefault(); setErr(''); setOk(false)
+    try { setF(await put('/insurance/policy', f)); setOk(true) } catch (ex) { setErr(ex.message) }
+  }
+  return (
+    <form onSubmit={save} className="card space-y-3">
+      <h2 className="font-semibold text-brand">Insurance policy</h2>
+      <div><label className="label" htmlFor="ip">Provider</label><input id="ip" required className="input" value={f.provider} onChange={set('provider')} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><label className="label" htmlFor="in">Policy number</label><input id="in" required className="input" value={f.policy_number} onChange={set('policy_number')} /></div>
+        <div><label className="label" htmlFor="im">Member ID</label><input id="im" className="input" value={f.member_id} onChange={set('member_id')} /></div>
+      </div>
+      <div><label className="label" htmlFor="iv">Valid until</label><input id="iv" type="date" required className="input max-w-xs" value={f.valid_until} onChange={set('valid_until')} /></div>
+      <ErrorMsg>{err}</ErrorMsg>
+      <div className="flex items-center gap-3"><button className="btn">Save policy</button>{ok && <span className="text-sm font-medium text-green-700">Saved ✓</span>}</div>
+      <p className="text-xs text-gray-500">Submit claims from the Billing tab on an unpaid invoice.</p>
+    </form>
+  )
+}
+
+function Profile() {
+  const { user, refresh } = useAuth()
+  const [f, setF] = useState({ phone: user.phone ?? '', abha_number: user.abha_number ?? '', abha_address: user.abha_address ?? '' })
+  const [err, setErr] = useState('')
+  const [ok, setOk] = useState(false)
+  const set = (k) => (e) => { setOk(false); setF({ ...f, [k]: e.target.value }) }
+  const save = async (e) => {
+    e.preventDefault(); setErr(''); setOk(false)
+    try { await refresh(f); setOk(true) } catch (ex) { setErr(ex.message) }
+  }
+  return (
+    <form onSubmit={save} className="card space-y-3">
+      <h2 className="font-semibold text-brand">Contact &amp; ABHA</h2>
+      <div><label className="label" htmlFor="pp">Phone</label><input id="pp" type="tel" className="input" value={f.phone} onChange={set('phone')} /></div>
+      <div><label className="label" htmlFor="pa">ABHA number (14 digits)</label><input id="pa" className="input" placeholder="12-3456-7890-1234" value={f.abha_number} onChange={set('abha_number')} /></div>
+      <div><label className="label" htmlFor="ph">ABHA address</label><input id="ph" className="input" placeholder="yourname@abdm" value={f.abha_address} onChange={set('abha_address')} /></div>
+      <ErrorMsg>{err}</ErrorMsg>
+      <div className="flex items-center gap-3"><button className="btn">Save</button>{ok && <span className="text-sm font-medium text-green-700">Saved ✓</span>}</div>
+      <p className="text-xs text-gray-500">ABHA details are saved for convenience only. They are not verified or linked with the ABDM network yet.</p>
+    </form>
+  )
+}
+
+function Claims() {
+  const { data, error, loading, reload } = useFetch('/insurance/claims/mine')
+  return (
+    <section className="card lg:col-span-2">
+      <h2 className="mb-2 font-semibold text-brand">My claims</h2>
+      {loading || error ? <Loading error={error} retry={reload} /> : data.length === 0 ? <p className="text-sm text-gray-500">No claims yet.</p> : (
+        <ul>
+          {data.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 py-2 text-sm last:border-0">
+              <span>{c.invoice_number} · {c.provider} · claimed {inr(c.claimed_amount)} · {fmtDate(c.date)}{c.note ? ` · “${c.note}”` : ''}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${c.status === 'approved' ? 'bg-green-100 text-green-800' : c.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
+                {c.status === 'approved' ? `approved ${inr(c.approved_amount)}` : c.status}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function ChangePassword() {
+  const [f, setF] = useState({ current: '', password: '' })
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault(); setErr(''); setMsg(''); setBusy(true)
+    try {
+      const r = await post('/auth/change-password', f)
+      setToken(r.token) // other sessions are signed out; keep this one
+      setF({ current: '', password: '' }); setMsg('Password changed. Other devices have been signed out.')
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  return (
+    <section className="card">
+      <h2 className="mb-3 text-lg font-semibold text-brand-dark">Change password</h2>
+      <form onSubmit={submit} className="space-y-3">
+        <ErrorMsg>{err}</ErrorMsg>
+        {msg && <p className="rounded-md bg-green-50 p-3 text-sm text-green-800" role="status">{msg}</p>}
+        <div><label className="label" htmlFor="cur">Current password</label>
+          <input id="cur" type="password" required autoComplete="current-password" className="input" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></div>
+        <div><label className="label" htmlFor="np">New password</label>
+          <input id="np" type="password" required minLength={8} autoComplete="new-password" className="input" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+        <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+      </form>
+    </section>
+  )
+}

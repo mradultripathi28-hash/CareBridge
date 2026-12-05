@@ -1,0 +1,172 @@
+import { Router } from 'express'
+import bcrypt from 'bcryptjs'
+import { randomBytes } from 'node:crypto'
+import { audit, sendResetLink } from '../services.js'
+import { query, one, tx } from '../db.js'
+import { HttpError, wrap, auth, todayStr, isDate, APPT_SELECT } from '../util.js'
+
+const r = Router()
+r.use(auth('admin'))
+
+r.get('/stats', wrap(async (_req, res) => {
+  const t = todayStr()
+  const month = t.slice(0, 7) + '-01'
+  const s = await one(`
+    SELECT (SELECT count(*) FROM users WHERE role='patient')::int AS patients,
+           (SELECT count(*) FROM doctors WHERE active)::int AS doctors,
+           (SELECT count(*) FROM appointments WHERE date=$1 AND status<>'cancelled')::int AS today,
+           (SELECT count(*) FROM appointments WHERE status='pending')::int AS pending,
+           (SELECT count(*) FROM appointments WHERE date=$1 AND status='completed')::int AS completed_today,
+           (SELECT coalesce(sum(d.fee),0) FROM appointments a JOIN doctors d ON d.id=a.doctor_id
+              WHERE a.status='completed' AND a.date >= $2)::int AS month_revenue`, [t, month])
+  s.by_department = await query(`
+    SELECT dep.name, count(a.id)::int AS count FROM departments dep
+    LEFT JOIN doctors d ON d.department_id = dep.id
+    LEFT JOIN appointments a ON a.doctor_id = d.id AND a.status <> 'cancelled'
+    GROUP BY dep.name ORDER BY count DESC, dep.name`)
+  s.trend = await query(`
+    SELECT to_char(date,'YYYY-MM-DD') AS date, count(*)::int AS count FROM appointments
+    WHERE status <> 'cancelled' AND date BETWEEN (current_date - 6) AND current_date GROUP BY date ORDER BY date`)
+  res.json(s)
+}))
+
+r.get('/appointments', wrap(async (req, res) => {
+  const { date, status } = req.query
+  const where = [], p = []
+  if (date) { if (!isDate(date)) throw new HttpError(400, 'Invalid date'); p.push(date); where.push(`a.date = $${p.length}`) }
+  if (status) { p.push(String(status)); where.push(`a.status = $${p.length}`) }
+  res.json(await query(`${APPT_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY a.date DESC, a.start_time DESC LIMIT 200`, p))
+}))
+
+r.get('/patients', wrap(async (req, res) => {
+  const q = `%${String(req.query.q ?? '').toLowerCase()}%`
+  res.json(await query(`SELECT id,name,email,phone,to_char(created_at,'YYYY-MM-DD') AS joined FROM users
+    WHERE role='patient' AND (lower(name) LIKE $1 OR lower(email) LIKE $1) ORDER BY created_at DESC LIMIT 200`, [q]))
+}))
+
+// Departments
+r.post('/departments', wrap(async (req, res) => {
+  const { name, description } = req.body ?? {}
+  if (!name?.trim()) throw new HttpError(400, 'Name required')
+  try {
+    const [d] = await query(`INSERT INTO departments (name,description) VALUES ($1,$2) RETURNING *`, [name.trim(), description ?? ''])
+    res.status(201).json(d)
+  } catch (e) {
+    if (/duplicate/i.test(e.message)) throw new HttpError(409, 'Department already exists')
+    throw e
+  }
+}))
+r.put('/departments/:id', wrap(async (req, res) => {
+  const { name, description } = req.body ?? {}
+  if (!name?.trim()) throw new HttpError(400, 'Name required')
+  const [d] = await query(`UPDATE departments SET name=$1, description=$2 WHERE id=$3 RETURNING *`, [name.trim(), description ?? '', Number(req.params.id)])
+  if (!d) throw new HttpError(404, 'Not found')
+  res.json(d)
+}))
+r.delete('/departments/:id', wrap(async (req, res) => {
+  const inUse = await one('SELECT 1 AS x FROM doctors WHERE department_id=$1', [Number(req.params.id)])
+  if (inUse) throw new HttpError(409, 'Department still has doctors assigned')
+  await query('DELETE FROM departments WHERE id=$1', [Number(req.params.id)])
+  res.json({ ok: true })
+}))
+
+// Doctors (admin also sees inactive ones)
+r.get('/doctors', wrap(async (_req, res) => {
+  res.json(await query(`SELECT d.id, u.name, u.email, u.phone, d.speciality, d.bio, d.fee, d.experience_years, d.active, d.video_enabled,
+      d.department_id, dep.name AS department
+    FROM doctors d JOIN users u ON u.id=d.user_id JOIN departments dep ON dep.id=d.department_id ORDER BY u.name`))
+}))
+
+function checkDoctor(b, creating) {
+  if (!b.name?.trim()) throw new HttpError(400, 'Name required')
+  if (!Number.isInteger(Number(b.department_id))) throw new HttpError(400, 'Department required')
+  if (!(Number(b.fee) >= 0)) throw new HttpError(400, 'Fee must be 0 or more')
+  if (creating) {
+    if (!/^\S+@\S+\.\S+$/.test(b.email ?? '')) throw new HttpError(400, 'Valid email required')
+    if ((b.password ?? '').length < 8) throw new HttpError(400, 'Password must be at least 8 characters')
+  }
+}
+
+r.post('/doctors', wrap(async (req, res) => {
+  const b = req.body ?? {}
+  checkDoctor(b, true)
+  if (await one('SELECT id FROM users WHERE email=$1', [b.email.toLowerCase()])) throw new HttpError(409, 'Email already in use')
+  const hash = await bcrypt.hash(b.password, 10)
+  const id = await tx(async (q) => {
+    const [u] = await q(`INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,'doctor') RETURNING id`,
+      [b.name.trim(), b.email.toLowerCase(), b.phone ?? null, hash])
+    const [d] = await q(`INSERT INTO doctors (user_id,department_id,speciality,bio,fee,experience_years,video_enabled) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [u.id, Number(b.department_id), b.speciality ?? '', b.bio ?? '', Number(b.fee), Number(b.experience_years) || 0, b.video_enabled === true])
+    // Default Mon-Fri 09:00-13:00 in 30 min slots; the doctor can edit it.
+    for (const wd of [1, 2, 3, 4, 5])
+      await q(`INSERT INTO availability (doctor_id,weekday,start_time,end_time,slot_minutes) VALUES ($1,$2,'09:00','13:00',30)`, [d.id, wd])
+    return d.id
+  })
+  res.status(201).json({ id })
+}))
+
+r.put('/doctors/:id', wrap(async (req, res) => {
+  const b = req.body ?? {}
+  checkDoctor(b, false)
+  const d = await one('SELECT user_id FROM doctors WHERE id=$1', [Number(req.params.id)])
+  if (!d) throw new HttpError(404, 'Not found')
+  await tx(async (q) => {
+    await q('UPDATE users SET name=$1, phone=$2 WHERE id=$3', [b.name.trim(), b.phone ?? null, d.user_id])
+    await q(`UPDATE doctors SET department_id=$1, speciality=$2, bio=$3, fee=$4, experience_years=$5, active=$6, video_enabled=$7 WHERE id=$8`,
+      [Number(b.department_id), b.speciality ?? '', b.bio ?? '', Number(b.fee), Number(b.experience_years) || 0, b.active !== false, b.video_enabled === true, Number(req.params.id)])
+  })
+  res.json({ ok: true })
+}))
+
+// ---- Staff accounts (lab technicians, pharmacists). Doctors are managed under /doctors. ----
+const STAFF_ROLES = ['lab', 'pharmacist']
+
+r.get('/staff', wrap(async (_req, res) => {
+  res.json(await query(`SELECT id, name, email, phone, role, active, created_at FROM users WHERE role = ANY($1) ORDER BY role, name`, [STAFF_ROLES]))
+}))
+
+// Creates the account with an unusable random password and emails an invite link to set a real one.
+r.post('/staff', wrap(async (req, res) => {
+  const { name, email, phone, role } = req.body ?? {}
+  if (!String(name ?? '').trim() || !/^\S+@\S+\.\S+$/.test(email ?? '')) throw new HttpError(400, 'Name and a valid email are required')
+  if (!STAFF_ROLES.includes(role)) throw new HttpError(400, 'Role must be lab or pharmacist')
+  if (await one('SELECT id FROM users WHERE email=$1', [email.toLowerCase()])) throw new HttpError(409, 'Email already in use')
+  const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 10)
+  const [u] = await query(`INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,$5) RETURNING id,name,email,role,active`,
+    [name.trim(), email.toLowerCase(), phone ?? null, hash, role])
+  await sendResetLink(u, { invite: true })
+  await audit(req.user.id, 'staff_created', 'user', u.id)
+  res.status(201).json(u)
+}))
+
+// Deactivate / reactivate. Takes effect on the next request because every request re-checks the account.
+r.patch('/staff/:id', wrap(async (req, res) => {
+  if (typeof req.body?.active !== 'boolean') throw new HttpError(400, 'active must be true or false')
+  const u = await one(`UPDATE users SET active=$1 WHERE id=$2 AND role = ANY($3) RETURNING id,name,email,role,active`, [req.body.active, Number(req.params.id), STAFF_ROLES])
+  if (!u) throw new HttpError(404, 'Staff account not found')
+  await audit(req.user.id, req.body.active ? 'staff_reactivated' : 'staff_deactivated', 'user', u.id)
+  res.json(u)
+}))
+
+// ---- Audit log viewer (admin only). Read-only. ----
+r.get('/audit', wrap(async (req, res) => {
+  const where = [], params = []
+  // `?` in the fragment is replaced (every occurrence) by the new parameter's placeholder.
+  const add = (sql, v) => { params.push(v); where.push(sql.replaceAll('?', `$${params.length}`)) }
+  const { action, entity, user, from, to, before } = req.query
+  if (action) add('a.action = ?', String(action).slice(0, 60))
+  if (entity) add('a.entity = ?', String(entity).slice(0, 60))
+  if (user) add('(lower(u.name) LIKE ? OR lower(u.email) LIKE ?)', `%${String(user).toLowerCase().slice(0, 60)}%`)
+  if (from) { if (!isDate(from)) throw new HttpError(400, 'from must be YYYY-MM-DD'); add('a.created_at >= ?::date', from) }
+  if (to) { if (!isDate(to)) throw new HttpError(400, 'to must be YYYY-MM-DD'); add('a.created_at < (?::date + 1)', to) }
+  if (before) add('a.id < ?', Number(before) || 0)
+  const limit = Math.min(Number(req.query.limit) || 100, 500)
+  const rows = await query(`
+    SELECT a.id, a.action, a.entity, a.entity_id, a.created_at, u.id AS user_id, u.name AS user_name, u.role AS user_role
+    FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY a.id DESC LIMIT ${limit}`, params)
+  const actions = await query('SELECT DISTINCT action FROM audit_log ORDER BY action')
+  res.json({ rows, actions: actions.map((x) => x.action), next: rows.length === limit ? rows.at(-1).id : null })
+}))
+
+export default r

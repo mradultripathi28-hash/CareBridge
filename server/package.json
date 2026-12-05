@@ -1,0 +1,21 @@
+{
+  "name": "healthcare-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed": "node src/seed.js --reset",
+    "move-files": "node src/move-files.js",
+    "test": "node test/smoke.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/hardening.test.js && node test/roles.test.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "bcryptjs": "^3.0.0",
+    "cors": "^2.8.5",
+    "express": "^5.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.23.1"
+  }
+}

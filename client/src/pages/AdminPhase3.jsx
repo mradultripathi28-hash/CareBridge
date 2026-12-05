@@ -1,0 +1,229 @@
+import { useState } from 'react'
+import { get, post, put } from '../api.js'
+import { useFetch, Loading, ErrorMsg, Modal, Tabs, fmtDate, inr } from '../ui.jsx'
+
+export function Pharmacy() {
+  const [tab, setTab] = useState('queue')
+  return (
+    <div className="space-y-4">
+      <Tabs value={tab} onChange={setTab} tabs={[['queue', 'Dispense'], ['stock', 'Inventory']]} />
+      {tab === 'queue' ? <Queue /> : <Inventory />}
+    </div>
+  )
+}
+
+function Inventory() {
+  const { data, error, loading, reload } = useFetch('/pharmacy/medicines')
+  const [edit, setEdit] = useState(null)      // {} new | medicine
+  const [adjust, setAdjust] = useState(null)
+  const [log, setLog] = useState(null)
+  if (loading || error) return <Loading error={error} retry={reload} />
+  const low = data.filter((m) => m.active && m.low).length
+  return (
+    <section className="card">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold text-brand">Medicines ({data.length}){low > 0 && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">{low} low stock</span>}</h2>
+        <button className="btn" onClick={() => setEdit({})}>+ Add medicine</button>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="border-b text-left text-gray-500"><th className="py-2 pr-3">Name</th><th className="pr-3">Price</th><th className="pr-3">Stock</th><th className="pr-3">Reorder at</th><th /></tr></thead>
+          <tbody>
+            {data.map((m) => (
+              <tr key={m.id} className={`border-b border-gray-100 ${m.active ? '' : 'text-gray-400'}`}>
+                <td className="py-2 pr-3">{m.name}{!m.active && ' (inactive)'}</td>
+                <td className="pr-3">{inr(m.price)}/{m.unit}</td>
+                <td className="pr-3"><span className={m.active && m.low ? 'font-bold text-red-700' : ''}>{m.stock}</span>{m.active && m.low && <span className="ml-1 text-xs text-red-700">low</span>}</td>
+                <td className="pr-3">{m.reorder_level}</td>
+                <td className="space-x-2 text-right whitespace-nowrap">
+                  <button className="btn-ghost" onClick={() => setAdjust(m)}>Stock</button>
+                  <button className="btn-ghost" onClick={() => setLog(m)}>History</button>
+                  <button className="btn-ghost" onClick={() => setEdit(m)}>Edit</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {edit && <MedForm m={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload() }} />}
+      {adjust && <Adjust m={adjust} onClose={() => setAdjust(null)} onDone={() => { setAdjust(null); reload() }} />}
+      {log && <Movements m={log} onClose={() => setLog(null)} />}
+    </section>
+  )
+}
+
+function MedForm({ m, onClose, onDone }) {
+  const isNew = !m.id
+  const [f, setF] = useState({ name: '', unit: 'tablet', price: 0, reorder_level: 10, stock: 0, active: true, ...m })
+  const [err, setErr] = useState('')
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+  const save = async (e) => {
+    e.preventDefault(); setErr('')
+    const body = { ...f, price: Number(f.price), reorder_level: Number(f.reorder_level), stock: Number(f.stock) }
+    try { isNew ? await post('/pharmacy/medicines', body) : await put(`/pharmacy/medicines/${m.id}`, body); onDone() } catch (ex) { setErr(ex.message) }
+  }
+  return (
+    <Modal title={isNew ? 'Add medicine' : `Edit ${m.name}`} onClose={onClose}>
+      <form onSubmit={save} className="space-y-3">
+        <div><label className="label" htmlFor="mn">Name (with strength)</label><input id="mn" required className="input" value={f.name} onChange={set('name')} /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className="label" htmlFor="mu">Unit</label><input id="mu" className="input" value={f.unit} onChange={set('unit')} /></div>
+          <div><label className="label" htmlFor="mp">Price per unit (₹)</label><input id="mp" type="number" min="0" step="1" required className="input" value={f.price} onChange={set('price')} /></div>
+          <div><label className="label" htmlFor="mr">Reorder level</label><input id="mr" type="number" min="0" step="1" className="input" value={f.reorder_level} onChange={set('reorder_level')} /></div>
+          {isNew && <div><label className="label" htmlFor="ms">Opening stock</label><input id="ms" type="number" min="0" step="1" className="input" value={f.stock} onChange={set('stock')} /></div>}
+        </div>
+        {!isNew && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={set('active')} /> Active (can be dispensed)</label>}
+        <ErrorMsg>{err}</ErrorMsg>
+        <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Close</button><button className="btn">Save</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+function Adjust({ m, onClose, onDone }) {
+  const [delta, setDelta] = useState('')
+  const [reason, setReason] = useState('')
+  const [err, setErr] = useState('')
+  const save = async (e) => {
+    e.preventDefault(); setErr('')
+    try { await post(`/pharmacy/medicines/${m.id}/stock`, { delta: Number(delta), reason }); onDone() } catch (ex) { setErr(ex.message) }
+  }
+  return (
+    <Modal title={`Adjust stock — ${m.name}`} onClose={onClose}>
+      <form onSubmit={save} className="space-y-3">
+        <p className="text-sm text-gray-600">Current stock: <strong>{m.stock}</strong>. Use a positive number to receive stock, negative to write off.</p>
+        <div><label className="label" htmlFor="sd">Change</label><input id="sd" type="number" step="1" required className="input" value={delta} onChange={(e) => setDelta(e.target.value)} /></div>
+        <div><label className="label" htmlFor="sr">Reason</label><input id="sr" required maxLength={200} className="input" placeholder="Supplier delivery, expired, damaged…" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+        <ErrorMsg>{err}</ErrorMsg>
+        <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Close</button><button className="btn">Apply</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+function Movements({ m, onClose }) {
+  const { data, error, loading } = useFetch(`/pharmacy/medicines/${m.id}/movements`)
+  return (
+    <Modal title={`Stock history — ${m.name}`} onClose={onClose}>
+      {loading || error ? <Loading error={error} /> : data.length === 0 ? <p className="text-sm text-gray-500">No movements yet.</p> : (
+        <ul className="text-sm">{data.map((x, i) => <li key={i} className="flex justify-between border-b border-gray-100 py-1.5"><span>{x.at} · {x.reason}{x.by ? ` · ${x.by}` : ''}</span><strong className={x.delta < 0 ? 'text-red-700' : 'text-green-700'}>{x.delta > 0 ? '+' : ''}{x.delta}</strong></li>)}</ul>
+      )}
+    </Modal>
+  )
+}
+
+function Queue() {
+  const { data, error, loading, reload } = useFetch('/pharmacy/queue')
+  const [target, setTarget] = useState(null)
+  if (loading || error) return <Loading error={error} retry={reload} />
+  return (
+    <section className="card">
+      <h2 className="mb-3 font-semibold text-brand">Prescriptions to dispense ({data.length})</h2>
+      {data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Nothing waiting. Finalized prescriptions appear here.</p> : (
+        <ul>
+          {data.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
+              <div><p className="font-semibold">{c.patient_name} <span className="font-normal text-gray-500">· {c.doctor_name} · {fmtDate(c.date)} · {c.code}</span></p>
+                <p className="text-sm text-gray-600">{c.items.map((i) => `${i.medicine}${i.dosage ? ' ' + i.dosage : ''}`).join('; ')}</p></div>
+              <button className="btn" onClick={() => setTarget(c)}>Dispense</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {target && <Dispense c={target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); reload() }} />}
+    </section>
+  )
+}
+
+function Dispense({ c, onClose, onDone }) {
+  const meds = useFetch('/pharmacy/medicines')
+  const [lines, setLines] = useState([{ medicineId: '', quantity: 1 }])
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const active = (meds.data ?? []).filter((m) => m.active)
+  const total = lines.reduce((s, l) => s + (active.find((m) => String(m.id) === String(l.medicineId))?.price ?? 0) * (Number(l.quantity) || 0), 0)
+  const upd = (i, k, v) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
+  const valid = lines.length > 0 && lines.every((l) => l.medicineId && Number(l.quantity) > 0)
+  const save = async () => {
+    setErr(''); setBusy(true)
+    try { await post(`/pharmacy/dispense/${c.id}`, { lines: lines.map((l) => ({ medicineId: Number(l.medicineId), quantity: Number(l.quantity) })) }); onDone() }
+    catch (e) { setErr(e.message); meds.reload() } finally { setBusy(false) }
+  }
+  return (
+    <Modal title={`Dispense — ${c.patient_name}`} onClose={onClose}>
+      <p className="mb-2 text-sm text-gray-600">Prescribed: {c.items.map((i) => `${i.medicine}${i.dosage ? ' ' + i.dosage : ''}${i.frequency ? ', ' + i.frequency : ''}${i.duration ? ', ' + i.duration : ''}`).join(' · ')}</p>
+      {meds.loading ? <Loading /> : (
+        <div className="space-y-2">
+          {lines.map((l, i) => (
+            <div key={i} className="flex gap-2">
+              <select aria-label={`Medicine ${i + 1}`} className="input" value={l.medicineId} onChange={(e) => upd(i, 'medicineId', e.target.value)}>
+                <option value="">Select medicine…</option>
+                {active.map((m) => <option key={m.id} value={m.id} disabled={lines.some((x, j) => j !== i && String(x.medicineId) === String(m.id))}>{m.name} (stock {m.stock}, {inr(m.price)})</option>)}
+              </select>
+              <input aria-label="Quantity" type="number" min="1" step="1" className="input w-24" value={l.quantity} onChange={(e) => upd(i, 'quantity', e.target.value)} />
+              {lines.length > 1 && <button className="btn-danger" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Remove line">×</button>}
+            </div>
+          ))}
+          <button className="btn-ghost" onClick={() => setLines([...lines, { medicineId: '', quantity: 1 }])}>+ Add line</button>
+        </div>
+      )}
+      <p className="mt-3 text-right font-semibold">Total {inr(total)}</p>
+      <div className="mt-2"><ErrorMsg>{err}</ErrorMsg></div>
+      <div className="mt-3 flex justify-end gap-2">
+        <button className="btn-ghost" onClick={onClose}>Close</button>
+        <button className="btn" disabled={!valid || busy} onClick={save}>{busy ? 'Dispensing…' : 'Dispense & create invoice'}</button>
+      </div>
+    </Modal>
+  )
+}
+
+export function ClaimsAdmin() {
+  const [status, setStatus] = useState('submitted')
+  const { data, error, loading, reload } = useFetch(`/insurance/claims${status ? `?status=${status}` : ''}`)
+  const [target, setTarget] = useState(null)
+  return (
+    <section className="card">
+      <div className="mb-4"><label className="label" htmlFor="cs">Show</label>
+        <select id="cs" className="input max-w-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="submitted">Awaiting decision</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="">All</option>
+        </select></div>
+      {loading || error ? <Loading error={error} retry={reload} /> : data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No claims here.</p> : (
+        <ul>
+          {data.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
+              <div><p className="font-semibold">{c.patient_name} <span className="font-normal text-gray-500">· {c.invoice_number} · invoice {inr(c.invoice_total)}</span></p>
+                <p className="text-sm text-gray-600">{c.provider} · policy {c.policy_number}{c.member_id ? ` · member ${c.member_id}` : ''} · claimed {inr(c.claimed_amount)}{c.status === 'approved' ? ` · approved ${inr(c.approved_amount)}` : ''}{c.note ? ` · “${c.note}”` : ''}</p></div>
+              {c.status === 'submitted' ? <button className="btn" onClick={() => setTarget(c)}>Review</button> : <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold capitalize">{c.status}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {target && <Decide c={target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); reload() }} />}
+    </section>
+  )
+}
+
+function Decide({ c, onClose, onDone }) {
+  const [amount, setAmount] = useState(c.claimed_amount)
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState('')
+  const decide = async (decision) => {
+    setErr('')
+    try { await post(`/insurance/claims/${c.id}/decide`, { decision, approvedAmount: Number(amount), note }); onDone() } catch (e) { setErr(e.message) }
+  }
+  return (
+    <Modal title={`Claim ${c.invoice_number} — ${c.patient_name}`} onClose={onClose}>
+      <p className="mb-3 text-sm text-gray-600">{c.provider} · policy {c.policy_number}. Invoice {inr(c.invoice_total)}, claimed {inr(c.claimed_amount)}.</p>
+      <div className="space-y-3">
+        <div><label className="label" htmlFor="ca2">Approved amount (₹)</label><input id="ca2" type="number" min="1" max={c.claimed_amount} step="1" className="input max-w-xs" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+        <div><label className="label" htmlFor="cn2">Note to patient (optional)</label><input id="cn2" maxLength={500} className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        <ErrorMsg>{err}</ErrorMsg>
+        <div className="flex justify-end gap-2">
+          <button className="btn-ghost" onClick={onClose}>Close</button>
+          <button className="btn-danger" onClick={() => decide('reject')}>Reject</button>
+          <button className="btn" onClick={() => decide('approve')}>Approve</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

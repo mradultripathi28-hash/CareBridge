@@ -1,0 +1,5 @@
+.env
+backups
+dist
+node_modules
+server/data

@@ -1,0 +1,280 @@
+// Database layer. Two interchangeable backends exposing the same `query`, `one`, `tx` and `db.exec`:
+//  - DATABASE_URL set  -> hosted PostgreSQL through a `pg` Pool (use this in production)
+//  - otherwise         -> PGlite, an embedded PostgreSQL for development and tests
+import { mkdirSync } from 'node:fs'
+
+const url = process.env.DATABASE_URL
+let backend
+
+if (url) {
+  const pg = (await import('pg')).default
+  pg.types.setTypeParser(20, Number)      // int8 (count(*), bigint) as number, like PGlite
+  pg.types.setTypeParser(1700, Number)    // numeric (sum, avg)
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: Number(process.env.DB_POOL_MAX ?? 10),
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+    ssl: process.env.DB_SSL === '1' ? { rejectUnauthorized: process.env.DB_SSL_INSECURE !== '1' } : undefined,
+  })
+  pool.on('error', (e) => console.error('idle database client error:', e.message))
+  backend = {
+    kind: 'pg',
+    exec: (sql) => pool.query(sql),
+    query: async (sql, params) => (await pool.query(sql, params)).rows,
+    async tx(fn) {
+      const c = await pool.connect()
+      try {
+        await c.query('BEGIN')
+        const out = await fn(async (sql, params = []) => (await c.query(sql, params)).rows)
+        await c.query('COMMIT')
+        return out
+      } catch (e) {
+        await c.query('ROLLBACK').catch(() => {})
+        throw e
+      } finally { c.release() }
+    },
+    close: () => pool.end(),
+  }
+} else {
+  const { PGlite } = await import('@electric-sql/pglite')
+  const dir = process.env.DB_DIR ?? './data/pg'
+  if (dir !== 'memory') mkdirSync(dir, { recursive: true })
+  const lite = new PGlite(dir === 'memory' ? undefined : dir)
+  backend = {
+    kind: 'pglite',
+    exec: (sql) => lite.exec(sql),
+    query: async (sql, params = []) => (await lite.query(sql, params)).rows,
+    tx: (fn) => lite.transaction((t) => fn((sql, params = []) => t.query(sql, params).then((r) => r.rows))),
+    close: () => lite.close(),
+  }
+}
+
+export const db = backend
+export const query = (sql, params = []) => backend.query(sql, params)
+export const one = async (sql, params = []) => (await query(sql, params))[0] ?? null
+export const tx = (fn) => backend.tx(fn)
+
+export async function migrate() {
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      phone TEXT,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('patient','doctor','admin')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS departments (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS doctors (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      department_id INT NOT NULL REFERENCES departments(id),
+      speciality TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
+      fee INT NOT NULL DEFAULT 0,
+      experience_years INT NOT NULL DEFAULT 0,
+      active BOOLEAN NOT NULL DEFAULT true
+    );
+    CREATE TABLE IF NOT EXISTS availability (
+      id SERIAL PRIMARY KEY,
+      doctor_id INT NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+      weekday INT NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      slot_minutes INT NOT NULL DEFAULT 30,
+      UNIQUE (doctor_id, weekday)
+    );
+    CREATE TABLE IF NOT EXISTS appointments (
+      id SERIAL PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      patient_id INT NOT NULL REFERENCES users(id),
+      doctor_id INT NOT NULL REFERENCES doctors(id),
+      date DATE NOT NULL,
+      start_time TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','confirmed','checked-in','completed','cancelled')),
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    -- Server-side double-booking prevention: one live appointment per doctor slot.
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_live_slot
+      ON appointments (doctor_id, date, start_time) WHERE status <> 'cancelled';
+
+    -- ===== Phase 2 =====
+    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS reminder_sent BOOLEAN NOT NULL DEFAULT false;
+
+    CREATE TABLE IF NOT EXISTS consultations (
+      id SERIAL PRIMARY KEY,
+      appointment_id INT NOT NULL UNIQUE REFERENCES appointments(id),
+      doctor_id INT NOT NULL REFERENCES doctors(id),
+      patient_id INT NOT NULL REFERENCES users(id),
+      symptoms TEXT NOT NULL DEFAULT '',
+      diagnosis TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      treatment_plan TEXT NOT NULL DEFAULT '',
+      follow_up_date DATE,
+      finalized_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS prescription_items (
+      id SERIAL PRIMARY KEY,
+      consultation_id INT NOT NULL REFERENCES consultations(id) ON DELETE CASCADE,
+      medicine TEXT NOT NULL,
+      dosage TEXT NOT NULL DEFAULT '',
+      frequency TEXT NOT NULL DEFAULT '',
+      duration TEXT NOT NULL DEFAULT '',
+      instructions TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS lab_requests (
+      id SERIAL PRIMARY KEY,
+      appointment_id INT NOT NULL REFERENCES appointments(id),
+      doctor_id INT NOT NULL REFERENCES doctors(id),
+      patient_id INT NOT NULL REFERENCES users(id),
+      test_name TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','completed')),
+      result_text TEXT,
+      file_name TEXT,
+      file_type TEXT,
+      file_data TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      completed_at TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS invoices (
+      id SERIAL PRIMARY KEY,
+      number TEXT NOT NULL UNIQUE,
+      appointment_id INT NOT NULL UNIQUE REFERENCES appointments(id),
+      patient_id INT NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL DEFAULT 'unpaid' CHECK (status IN ('unpaid','paid','void')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      paid_at TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS invoice_items (
+      id SERIAL PRIMARY KEY,
+      invoice_id INT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+      description TEXT NOT NULL,
+      amount INT NOT NULL CHECK (amount >= 0)
+    );
+    CREATE TABLE IF NOT EXISTS payments (
+      id SERIAL PRIMARY KEY,
+      invoice_id INT NOT NULL REFERENCES invoices(id),
+      amount INT NOT NULL,
+      method TEXT NOT NULL,
+      txn_id TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    -- At most one successful payment per invoice (guards against double payment).
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_payment ON payments (invoice_id);
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      read BOOLEAN NOT NULL DEFAULT false,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS notif_user ON notifications (user_id, read, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id SERIAL PRIMARY KEY,
+      user_id INT REFERENCES users(id),
+      action TEXT NOT NULL,
+      entity TEXT NOT NULL,
+      entity_id INT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
+    -- ===== Phase 3 =====
+    -- Video consultations
+    ALTER TABLE doctors ADD COLUMN IF NOT EXISTS video_enabled BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS consult_mode TEXT NOT NULL DEFAULT 'in-person'
+      CHECK (consult_mode IN ('in-person','video'));
+    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS video_room TEXT;
+
+    -- ABHA (recorded and format-checked only; not verified with ABDM)
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS abha_number TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS abha_address TEXT;
+
+    -- Pharmacy & inventory
+    CREATE TABLE IF NOT EXISTS medicines (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      unit TEXT NOT NULL DEFAULT 'tablet',
+      price INT NOT NULL DEFAULT 0 CHECK (price >= 0),
+      stock INT NOT NULL DEFAULT 0 CHECK (stock >= 0),
+      reorder_level INT NOT NULL DEFAULT 10 CHECK (reorder_level >= 0),
+      active BOOLEAN NOT NULL DEFAULT true
+    );
+    CREATE TABLE IF NOT EXISTS stock_movements (
+      id SERIAL PRIMARY KEY,
+      medicine_id INT NOT NULL REFERENCES medicines(id),
+      delta INT NOT NULL,
+      reason TEXT NOT NULL,
+      user_id INT REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    -- A pharmacy sale gets its own invoice; consultation invoices stay separate.
+    ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_appointment_id_key;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('patient','doctor','admin','lab','pharmacist'));
+    ALTER TABLE lab_requests ADD COLUMN IF NOT EXISTS file_key TEXT;
+    CREATE INDEX IF NOT EXISTS audit_created ON audit_log (created_at DESC);
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    ALTER TABLE invoices ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'consultation';
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_kind ON invoices (appointment_id, kind);
+    CREATE TABLE IF NOT EXISTS dispensations (
+      id SERIAL PRIMARY KEY,
+      consultation_id INT NOT NULL UNIQUE REFERENCES consultations(id),
+      dispensed_by INT REFERENCES users(id),
+      invoice_id INT REFERENCES invoices(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS dispensation_items (
+      id SERIAL PRIMARY KEY,
+      dispensation_id INT NOT NULL REFERENCES dispensations(id) ON DELETE CASCADE,
+      medicine_id INT NOT NULL REFERENCES medicines(id),
+      quantity INT NOT NULL CHECK (quantity > 0),
+      unit_price INT NOT NULL
+    );
+
+    -- Insurance
+    CREATE TABLE IF NOT EXISTS insurance_policies (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL,
+      policy_number TEXT NOT NULL,
+      member_id TEXT NOT NULL DEFAULT '',
+      valid_until DATE NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS insurance_claims (
+      id SERIAL PRIMARY KEY,
+      invoice_id INT NOT NULL REFERENCES invoices(id),
+      policy_id INT NOT NULL REFERENCES insurance_policies(id),
+      claimed_amount INT NOT NULL CHECK (claimed_amount > 0),
+      approved_amount INT NOT NULL DEFAULT 0 CHECK (approved_amount >= 0),
+      status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','approved','rejected')),
+      note TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      decided_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_active_claim ON insurance_claims (invoice_id) WHERE status IN ('submitted','approved');
+  `)
+}

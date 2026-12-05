@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths: ['**', '.github/workflows/ci.yml']
+  pull_request:
+    paths: ['**', '.github/workflows/ci.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: .
+
+jobs:
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npm test
+        working-directory: server
+
+  client:
+    name: Client build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Fails on high/critical advisories in what actually ships to production (dev tooling excluded).
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: server
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: client
+
+  stack:
+    name: Docker stack smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [server, client]
+    env:
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      DB_PASSWORD: ci-only-db-password
+      CLIENT_ORIGIN: http://localhost:8080
+      ADMIN_EMAIL: admin@ci.test
+      ADMIN_PASSWORD: ci-only-Admin-Pass-1
+      ALLOW_MOCK_PAYMENTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Web and API respond through nginx
+        run: |
+          curl -fsS http://localhost:8080/healthz
+          curl -fsS http://localhost:8080/ | grep -i '<div id="root">' >/dev/null
+          curl -fsS http://localhost:8080/api/departments
+          curl -fsS -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" \
+            http://localhost:8080/api/auth/login | grep '"token"' >/dev/null
+      - name: Security headers are present on the page and the API
+        run: |
+          curl -fsSI http://localhost:8080/ | grep -i '^content-security-policy:' >/dev/null
+          curl -fsSI http://localhost:8080/api/departments | grep -i '^x-content-type-options: nosniff' >/dev/null
+      - name: Backup script produces files
+        run: |
+          sh scripts/backup.sh
+          test -s "$(ls -d backups/*/ | head -1)db.dump"
+          test -s "$(ls -d backups/*/ | head -1)files.tar"
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - run: docker compose down -v
+        if: always()

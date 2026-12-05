@@ -1,0 +1,51 @@
+# Production-style stack: PostgreSQL + API + web (nginx). Only the web container is published.
+#   cp .env.example .env   (fill in every value)   then   docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: carebridge
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: carebridge
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carebridge -d carebridge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://carebridge:${DB_PASSWORD}@db:5432/carebridge
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (32+ random characters)}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in .env, e.g. https://clinic.example.com}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ALLOW_MOCK_PAYMENTS: ${ALLOW_MOCK_PAYMENTS:-0}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      TRUST_PROXY: "1"                 # one proxy (nginx) in front, so rate limits see real client IPs
+      REQUEST_LOG: "1"
+      STORAGE_DRIVER: disk
+      STORAGE_DIR: /data/files
+    volumes:
+      - labfiles:/data/files
+    # not published: reachable only from the web container
+
+  web:
+    build: ./client
+    restart: unless-stopped
+    depends_on:
+      server: { condition: service_healthy }
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  pgdata:
+  labfiles:

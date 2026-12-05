@@ -1,0 +1,50 @@
+const TOKEN_KEY = 'cb_token'
+
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+
+export class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status }
+}
+
+let onUnauthorized = () => {}
+export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
+
+export async function api(method, path, body) {
+  const token = getToken()
+  let res
+  try {
+    res = await fetch('/api' + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Is it running?')
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    if (res.status === 401 && token) onUnauthorized()
+    throw new ApiError(res.status, data?.error ?? 'Request failed')
+  }
+  return data
+}
+
+// Authenticated file download (the token goes in a header, never in the URL).
+export async function download(path, fallbackName) {
+  let res
+  try { res = await fetch('/api' + path, { headers: { Authorization: `Bearer ${getToken()}` } }) }
+  catch { throw new ApiError(0, 'Cannot reach the server. Is it running?') }
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null))?.error ?? 'Download failed')
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export const get = (p) => api('GET', p)
+export const post = (p, b) => api('POST', p, b ?? {})
+export const put = (p, b) => api('PUT', p, b ?? {})
+export const patch = (p, b) => api('PATCH', p, b ?? {})
+export const del = (p) => api('DELETE', p)

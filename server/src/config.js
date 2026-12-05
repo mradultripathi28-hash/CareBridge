@@ -1,0 +1,23 @@
+// Central, validated configuration. In production the server refuses to start with unsafe settings.
+export const isProd = process.env.NODE_ENV === 'production'
+const DEV_SECRET = 'dev-only-secret-change-me'
+
+export const JWT_SECRET = process.env.JWT_SECRET ?? DEV_SECRET
+
+export function validateConfig(env = process.env) {
+  if (env.NODE_ENV !== 'production') return []
+  const problems = []
+  if (!env.JWT_SECRET || env.JWT_SECRET === DEV_SECRET || env.JWT_SECRET.length < 32) problems.push('JWT_SECRET must be set to a random string of at least 32 characters')
+  if (!env.CLIENT_ORIGIN) problems.push('CLIENT_ORIGIN must be set to the exact site origin, e.g. https://clinic.example.com')
+  if (!env.DATABASE_URL) problems.push('DATABASE_URL must point to a hosted PostgreSQL database (the embedded database is for development only)')
+  if ((env.PAYMENT_PROVIDER ?? 'mock') === 'mock') problems.push('PAYMENT_PROVIDER is "mock": no real money will move. Set ALLOW_MOCK_PAYMENTS=1 to run a staging site anyway')
+  return problems.filter((p) => !(p.startsWith('PAYMENT_PROVIDER') && env.ALLOW_MOCK_PAYMENTS === '1'))
+}
+
+export function assertConfig() {
+  const problems = validateConfig()
+  if (problems.length) {
+    console.error('Refusing to start. Fix these settings:\n - ' + problems.join('\n - '))
+    process.exit(1)
+  }
+}
