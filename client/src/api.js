@@ -1,3 +1,5 @@
+// Empty = same origin (dev proxy / nginx). On Vercel, set VITE_API_URL to the API's address, e.g. https://api.example.com
+const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '') + '/api'
 const TOKEN_KEY = 'cb_token'
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
@@ -14,7 +16,7 @@ export async function api(method, path, body) {
   const token = getToken()
   let res
   try {
-    res = await fetch('/api' + path, {
+    res = await fetch(API + path, {
       method,
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -33,7 +35,7 @@ export async function api(method, path, body) {
 // Authenticated file download (the token goes in a header, never in the URL).
 export async function download(path, fallbackName) {
   let res
-  try { res = await fetch('/api' + path, { headers: { Authorization: `Bearer ${getToken()}` } }) }
+  try { res = await fetch(API + path, { headers: { Authorization: `Bearer ${getToken()}` } }) }
   catch { throw new ApiError(0, 'Cannot reach the server. Is it running?') }
   if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null))?.error ?? 'Download failed')
   const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName
