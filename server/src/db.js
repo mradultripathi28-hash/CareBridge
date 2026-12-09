@@ -21,6 +21,17 @@ if (url) {
   backend = {
     kind: 'pg',
     exec: (sql) => pool.query(sql),
+    // Schema setup under a cluster-wide lock: on serverless several instances can start at once.
+    async execExclusive(sql) {
+      const c = await pool.connect()
+      try {
+        await c.query('SELECT pg_advisory_lock(727274)')
+        await c.query(sql)
+      } finally {
+        await c.query('SELECT pg_advisory_unlock(727274)').catch(() => {})
+        c.release()
+      }
+    },
     query: async (sql, params) => (await pool.query(sql, params)).rows,
     async tx(fn) {
       const c = await pool.connect()
@@ -44,6 +55,7 @@ if (url) {
   backend = {
     kind: 'pglite',
     exec: (sql) => lite.exec(sql),
+    execExclusive: (sql) => lite.exec(sql),
     query: async (sql, params = []) => (await lite.query(sql, params)).rows,
     tx: (fn) => lite.transaction((t) => fn((sql, params = []) => t.query(sql, params).then((r) => r.rows))),
     close: () => lite.close(),
@@ -56,7 +68,7 @@ export const one = async (sql, params = []) => (await query(sql, params))[0] ?? 
 export const tx = (fn) => backend.tx(fn)
 
 export async function migrate() {
-  await db.exec(`
+  await db.execExclusive(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
