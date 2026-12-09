@@ -24,6 +24,9 @@ export async function api(method, path, body) {
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Is it running?')
   }
+  // A host that has no API answers /api/... with the web page (HTML). Treat that as "no API", not as data.
+  if (res.ok && !(res.headers.get('content-type') ?? '').includes('json'))
+    throw new ApiError(0, 'The API is not reachable at this address. Set VITE_API_URL to the address of the API and redeploy.')
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorized()
