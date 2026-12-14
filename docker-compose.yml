@@ -21,8 +21,10 @@ services:
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
+      redis: { condition: service_healthy }
     environment:
       NODE_ENV: production
+      REDIS_URL: redis://redis:6379
       DATABASE_URL: postgres://carebridge:${DB_PASSWORD}@db:5432/carebridge
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (32+ random characters)}
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in .env, e.g. https://clinic.example.com}
@@ -41,6 +43,36 @@ services:
       - labfiles:/data/files
     # not published: reachable only from the web container
 
+  # Background jobs (reminders, payment expiry, later e-mail/SMS). Same image as the API, different command.
+  worker:
+    build: ./server
+    command: ["node", "src/worker.js"]
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://carebridge:${DB_PASSWORD}@db:5432/carebridge
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (32+ random characters)}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in .env, e.g. https://clinic.example.com}
+      ALLOW_MOCK_PAYMENTS: ${ALLOW_MOCK_PAYMENTS:-0}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+
+  # Shared state for rate limits, lockouts and the job queue. Not published; data is disposable except queued jobs.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   web:
     build: ./client
     restart: unless-stopped
@@ -50,5 +82,6 @@ services:
       - "${WEB_PORT:-8080}:80"
 
 volumes:
+  redisdata:
   pgdata:
   labfiles:

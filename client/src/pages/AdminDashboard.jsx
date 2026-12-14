@@ -3,10 +3,11 @@ import { del, patch, post, put } from '../api.js'
 import { useFetch, Loading, ErrorMsg, StatusBadge, Stat, Modal, SlotPicker, Tabs, fmtDate, fmtTime, inr, todayISO } from '../ui.jsx'
 import { BillingAdmin, LabQueue, Reports } from './AdminPhase2.jsx'
 import { Transactions } from './PatientTabs.jsx'
+import { SystemStatus } from './AdminSystem.jsx'
 import { Pharmacy, ClaimsAdmin } from './AdminPhase3.jsx'
 import { StaffAdmin, AuditLog } from './AdminPhase4.jsx'
 
-const TABS = [['overview', 'Overview'], ['appointments', 'Appointments'], ['billing', 'Billing'], ['payments', 'Online payments'], ['claims', 'Insurance claims'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['reports', 'Reports'], ['doctors', 'Doctors'], ['departments', 'Departments'], ['patients', 'Patients'], ['staff', 'Staff'], ['audit', 'Audit log']]
+const TABS = [['overview', 'Overview'], ['appointments', 'Appointments'], ['billing', 'Billing'], ['payments', 'Online payments'], ['claims', 'Insurance claims'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['reports', 'Reports'], ['doctors', 'Doctors'], ['departments', 'Departments'], ['patients', 'Patients'], ['staff', 'Staff'], ['audit', 'Audit log'], ['system', 'System']]
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState('overview')
@@ -16,6 +17,7 @@ export default function AdminDashboard() {
       <Tabs value={tab} onChange={setTab} tabs={TABS} />
       {tab === 'billing' && <BillingAdmin />}
       {tab === 'payments' && <Transactions admin />}
+      {tab === 'system' && <SystemStatus />}
       {tab === 'claims' && <ClaimsAdmin />}
       {tab === 'pharmacy' && <Pharmacy />}
       {tab === 'lab' && <LabQueue />}

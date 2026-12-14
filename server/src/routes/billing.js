@@ -8,7 +8,7 @@ import { openAttempt, assertNoPaymentInProgress, applyPayment, attemptById } fro
 import { receiptPdf } from '../payments/receipt.js'
 
 const r = Router()
-const payLimit = rateLimit({ windowMs: 60 * 1000, max: Number(process.env.PAY_RATE_MAX ?? 30), key: (req) => `u${req.user?.id ?? req.ip}`, message: 'Too many payment requests. Please wait a moment.' })
+const payLimit = rateLimit({ name: 'pay', windowMs: 60 * 1000, max: Number(process.env.PAY_RATE_MAX ?? 30), key: (req) => `u${req.user?.id ?? req.ip}`, message: 'Too many payment requests. Please wait a moment.' })
 
 const INV_SELECT = `
   SELECT i.id, i.number, i.kind, i.status, i.appointment_id, i.patient_id, pu.name AS patient_name,

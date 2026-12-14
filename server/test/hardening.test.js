@@ -55,10 +55,10 @@ try {
   // --- rate limiter unit ---
   const lim = rateLimit({ windowMs: 1000, max: 3 })
   const results = []
-  for (let i = 0; i < 5; i++) lim({ ip: '1.1.1.1' }, { setHeader() {} }, (e) => results.push(e?.status ?? 'ok'))
+  for (let i = 0; i < 5; i++) await lim({ ip: '1.1.1.1' }, { setHeader() {} }, (e) => results.push(e?.status ?? 'ok'))
   assert.deepEqual(results, ['ok', 'ok', 'ok', 429, 429])
   const other = []
-  lim({ ip: '2.2.2.2' }, { setHeader() {} }, (e) => other.push(e?.status ?? 'ok'))
+  await lim({ ip: '2.2.2.2' }, { setHeader() {} }, (e) => other.push(e?.status ?? 'ok'))
   assert.deepEqual(other, ['ok'])
   t('rate limiter blocks per client after the limit and does not affect others')
 

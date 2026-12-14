@@ -6,6 +6,8 @@ export const JWT_SECRET = process.env.JWT_SECRET ?? DEV_SECRET
 
 export function validateConfig(env = process.env) {
   const problems = []
+  if (env.REDIS_URL && !/^rediss?:\/\//.test(env.REDIS_URL)) problems.push('REDIS_URL must start with redis:// or rediss://')
+  if (env.CRON_SECRET && env.CRON_SECRET.length < 24) problems.push('CRON_SECRET must be at least 24 characters')
   if (env.PAYMENT_PROVIDER === 'razorpay')
     for (const k of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'])
       if (!env[k]) problems.push(`${k} must be set when PAYMENT_PROVIDER=razorpay`)

@@ -3,3 +3,5 @@ backups
 dist
 node_modules
 server/data
+.neon
+.env.local

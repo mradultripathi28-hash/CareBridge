@@ -14,6 +14,8 @@ import pharmacyRoutes from './routes/pharmacy.js'
 import insuranceRoutes from './routes/insurance.js'
 import assistantRoutes from './routes/assistant.js'
 import webhookRoutes from './routes/webhooks.js'
+import internalRoutes from './routes/internal.js'
+import systemRoutes from './routes/system.js'
 import { securityHeaders, requestLog } from './security.js'
 import { one } from './db.js'
 
@@ -29,6 +31,8 @@ export function createApp() {
     try { await one('SELECT 1'); res.json({ ok: true }) } catch { res.status(503).json({ ok: false }) }
   })
   app.use('/api/webhooks', webhookRoutes)
+  app.use('/api/internal', internalRoutes)
+  app.use('/api/admin/system', systemRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/lab', labRoutes)
   app.use('/api/billing', billingRoutes)

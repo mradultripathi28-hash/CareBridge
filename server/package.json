@@ -8,13 +8,15 @@
     "dev": "node --watch src/index.js",
     "seed": "node src/seed.js --reset",
     "move-files": "node src/move-files.js",
-    "test": "node test/smoke.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/hardening.test.js && node test/roles.test.js && node test/payments.test.js"
+    "test": "node test/smoke.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/hardening.test.js && node test/roles.test.js && node test/payments.test.js && node test/queue.test.js && node test/redis-down.test.js && node test/redis.test.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.0",
     "bcryptjs": "^3.0.0",
+    "bullmq": "^6.7.14",
     "cors": "^2.8.5",
     "express": "^5.0.0",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.2",
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1"

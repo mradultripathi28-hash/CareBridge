@@ -1,3 +1,4 @@
+import { rateLimit } from '../security.js'
 import { Router } from 'express'
 import { query } from '../db.js'
 import { HttpError, wrap } from '../util.js'
@@ -8,15 +9,8 @@ import { HttpError, wrap } from '../util.js'
 // emergency and no-medical-advice rules in front of it.
 const r = Router()
 
-// Tiny in-memory rate limit (per IP). Use a shared store (Redis) if you run several servers.
-const hits = new Map()
-function limited(ip) {
-  const now = Date.now()
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60000)
-  recent.push(now); hits.set(ip, recent)
-  if (hits.size > 5000) hits.clear()
-  return recent.length > 30
-}
+// 30 messages a minute per IP (shared through Redis when REDIS_URL is set).
+const limit = rateLimit({ name: 'assistant', windowMs: 60000, max: 30, message: 'Too many messages. Please wait a minute.' })
 
 const has = (text, words) => words.some((w) => text.includes(w))
 
@@ -89,8 +83,7 @@ async function answer(msg) {
   }
 }
 
-r.post('/', wrap(async (req, res) => {
-  if (limited(req.ip)) throw new HttpError(429, 'Too many messages. Please wait a minute.')
+r.post('/', limit, wrap(async (req, res) => {
   const msg = req.body?.message
   if (typeof msg !== 'string' || !msg.trim() || msg.length > 500) throw new HttpError(400, 'Send a message of 1-500 characters')
   res.json(await answer(msg))

@@ -8,8 +8,8 @@ import { audit, sendResetLink } from '../services.js'
 
 const r = Router()
 const guard = loginGuard()
-const authLimit = rateLimit({ windowMs: 60 * 1000, max: Number(process.env.AUTH_RATE_MAX ?? 20) })
-const resetLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: 'Too many reset requests. Try again later.' })
+const authLimit = rateLimit({ name: 'auth', windowMs: 60 * 1000, max: Number(process.env.AUTH_RATE_MAX ?? 20) })
+const resetLimit = rateLimit({ name: 'reset', windowMs: 60 * 60 * 1000, max: 5, message: 'Too many reset requests. Try again later.' })
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 const checkPassword = (p) => {
   const s = String(p ?? '')
@@ -35,16 +35,16 @@ r.post('/register', authLimit, wrap(async (req, res) => {
 
 r.post('/login', authLimit, wrap(async (req, res) => {
   const { email, password } = req.body ?? {}
-  guard.check(req.ip, email)
+  await guard.check(req.ip, email)
   const u = await one('SELECT * FROM users WHERE email = $1', [String(email ?? '').toLowerCase()])
   // Same message for unknown user / wrong password.
   if (!u || !(await bcrypt.compare(String(password ?? ''), u.password_hash))) {
-    guard.fail(req.ip, email)
+    await guard.fail(req.ip, email)
     if (u) await audit(u.id, 'login_failed', 'user', u.id)
     throw new HttpError(401, 'Invalid email or password')
   }
   if (!u.active) throw new HttpError(403, 'This account has been deactivated. Contact the clinic.')
-  guard.ok(req.ip, email)
+  await guard.ok(req.ip, email)
   await audit(u.id, 'login', 'user', u.id)
   res.json({ token: signToken(u), user: publicUser(u) })
 }))

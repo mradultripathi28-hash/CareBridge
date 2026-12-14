@@ -15,7 +15,7 @@ export const STALE_MINUTES = 30
 
 export const expireStale = () =>
   query(`UPDATE payment_attempts SET status='expired', updated_at=now()
-         WHERE status='created' AND created_at < now() - ($1 || ' minutes')::interval`, [String(STALE_MINUTES)])
+         WHERE status='created' AND created_at < now() - ($1 || ' minutes')::interval RETURNING id`, [String(STALE_MINUTES)])
 
 export const openAttempt = async (invoiceId) => {
   await expireStale()

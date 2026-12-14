@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { HttpError } from './util.js'
+import { NO, viaRedis, incrWindow } from './redis.js'
 
 // Security headers (a small subset of what helmet sets; the API serves JSON, not pages).
 export function securityHeaders(_req, res, next) {
@@ -25,17 +26,28 @@ export function requestLog(req, res, next) {
   next()
 }
 
-// Sliding-window limiter held in memory. With several server instances use a shared store (Redis).
-export function rateLimit({ windowMs, max, key = (req) => req.ip, message = 'Too many attempts. Please wait and try again.' }) {
+// Keys never put an IP or e-mail into Redis in clear text.
+const hashKey = (s) => createHash('sha256').update(String(s)).digest('hex').slice(0, 32)
+
+// Rate limiter. With REDIS_URL it is a fixed window counted in Redis, shared by every server instance
+// (so it holds on serverless and behind load balancers). Without Redis, or while Redis is unreachable, it
+// falls back to a per-process sliding window, which is weaker but never blocks real users by mistake.
+let limiterSeq = 0
+export function rateLimit({ windowMs, max, key = (req) => req.ip, message = 'Too many attempts. Please wait and try again.', name = `rl${++limiterSeq}` }) {
   const hits = new Map()
-  return (req, res, next) => {
+  const local = (k) => {
     const now = Date.now()
-    const k = key(req)
     const recent = (hits.get(k) ?? []).filter((t) => now - t < windowMs)
     recent.push(now)
     hits.set(k, recent)
     if (hits.size > 10000) for (const [kk, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(kk)
-    if (recent.length > max) {
+    return recent.length
+  }
+  return async (req, res, next) => {
+    const k = String(key(req))
+    let count = await incrWindow(`cb:rl:${name}:${hashKey(k)}`, windowMs)
+    if (count === NO) count = local(k)
+    if (count > max) {
       res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)))
       return next(new HttpError(429, message))
     }
@@ -44,20 +56,32 @@ export function rateLimit({ windowMs, max, key = (req) => req.ip, message = 'Too
 }
 
 // Failed-login lockout per account+IP: after `max` failures, blocks for `lockMs`. Success clears it.
+// The count is kept in Redis when available (shared lockout) and always also in process memory, so a
+// Redis outage still leaves per-instance protection in place.
 export function loginGuard({ max = 5, lockMs = 15 * 60 * 1000 } = {}) {
   const fails = new Map()
   const k = (ip, email) => `${ip}|${String(email ?? '').toLowerCase()}`
+  const rkey = (ip, email) => `cb:lock:${hashKey(k(ip, email))}`
   return {
-    check(ip, email) {
+    async check(ip, email) {
       const f = fails.get(k(ip, email))
-      if (f && f.count >= max && Date.now() - f.last < lockMs) throw new HttpError(429, 'Too many failed sign-in attempts. Try again in 15 minutes or reset your password.')
+      let locked = Boolean(f && f.count >= max && Date.now() - f.last < lockMs)
+      if (!locked) {
+        const n = await viaRedis((c) => c.get(rkey(ip, email)))
+        locked = n !== NO && Number(n) >= max
+      }
+      if (locked) throw new HttpError(429, 'Too many failed sign-in attempts. Try again in 15 minutes or reset your password.')
     },
-    fail(ip, email) {
+    async fail(ip, email) {
       const key = k(ip, email), f = fails.get(key)
       const fresh = !f || Date.now() - f.last >= lockMs
       fails.set(key, { count: fresh ? 1 : f.count + 1, last: Date.now() })
       if (fails.size > 10000) fails.clear()
+      await viaRedis((c) => c.multi().incr(rkey(ip, email)).pexpire(rkey(ip, email), lockMs).exec())
     },
-    ok(ip, email) { fails.delete(k(ip, email)) },
+    async ok(ip, email) {
+      fails.delete(k(ip, email))
+      await viaRedis((c) => c.del(rkey(ip, email)))
+    },
   }
 }
