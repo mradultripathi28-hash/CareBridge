@@ -5,8 +5,11 @@ const DEV_SECRET = 'dev-only-secret-change-me'
 export const JWT_SECRET = process.env.JWT_SECRET ?? DEV_SECRET
 
 export function validateConfig(env = process.env) {
-  if (env.NODE_ENV !== 'production') return []
   const problems = []
+  if (env.PAYMENT_PROVIDER === 'razorpay')
+    for (const k of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'])
+      if (!env[k]) problems.push(`${k} must be set when PAYMENT_PROVIDER=razorpay`)
+  if (env.NODE_ENV !== 'production') return problems
   if (!env.JWT_SECRET || env.JWT_SECRET === DEV_SECRET || env.JWT_SECRET.length < 32) problems.push('JWT_SECRET must be set to a random string of at least 32 characters')
   if (!env.CLIENT_ORIGIN) problems.push('CLIENT_ORIGIN must be set to the exact site origin, e.g. https://clinic.example.com')
   if (!env.DATABASE_URL) problems.push('DATABASE_URL must point to a hosted PostgreSQL database (the embedded database is for development only)')

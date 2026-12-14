@@ -30,6 +30,9 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ALLOW_MOCK_PAYMENTS: ${ALLOW_MOCK_PAYMENTS:-0}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       TRUST_PROXY: "1"                 # one proxy (nginx) in front, so rate limits see real client IPs
       REQUEST_LOG: "1"
       STORAGE_DRIVER: disk

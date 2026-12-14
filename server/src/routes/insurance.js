@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { query, one } from '../db.js'
 import { HttpError, wrap, auth, isDate, todayStr } from '../util.js'
+import { assertNoPaymentInProgress } from '../payments/attempts.js'
 import { notify } from '../services.js'
 
 const r = Router()
@@ -36,6 +37,7 @@ r.post('/claims', auth('patient'), wrap(async (req, res) => {
       coalesce((SELECT sum(amount) FROM invoice_items WHERE invoice_id=i.id),0)::int AS total FROM invoices i WHERE i.id=$1`, [Number(req.body?.invoiceId)])
   if (!inv || inv.patient_id !== req.user.id) throw new HttpError(404, 'Invoice not found')
   if (inv.status !== 'unpaid') throw new HttpError(409, `Invoice is ${inv.status}`)
+  await assertNoPaymentInProgress(inv.id)
   const pol = await one(`${POLICY_SELECT} WHERE user_id=$1`, [req.user.id])
   if (!pol) throw new HttpError(400, 'Add your insurance policy first')
   if (pol.valid_until < todayStr()) throw new HttpError(400, 'Your insurance policy has expired')

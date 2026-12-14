@@ -12,13 +12,13 @@ export class ApiError extends Error {
 let onUnauthorized = () => {}
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
 
-export async function api(method, path, body) {
+export async function api(method, path, body, extraHeaders) {
   const token = getToken()
   let res
   try {
     res = await fetch(API + path, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extraHeaders },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {

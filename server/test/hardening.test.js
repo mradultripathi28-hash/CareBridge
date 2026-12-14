@@ -33,7 +33,8 @@ try {
   const bad = validateConfig({ NODE_ENV: 'production' })
   assert.ok(bad.some((p) => p.includes('JWT_SECRET')) && bad.some((p) => p.includes('CLIENT_ORIGIN')) && bad.some((p) => p.includes('DATABASE_URL')) && bad.some((p) => p.includes('PAYMENT_PROVIDER')))
   assert.ok(validateConfig({ NODE_ENV: 'production', JWT_SECRET: 'dev-only-secret-change-me', CLIENT_ORIGIN: 'https://x.test', DATABASE_URL: 'postgres://x', PAYMENT_PROVIDER: 'razorpay' }).some((p) => p.includes('JWT_SECRET')))
-  assert.deepEqual(validateConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(40), CLIENT_ORIGIN: 'https://x.test', DATABASE_URL: 'postgres://x', PAYMENT_PROVIDER: 'razorpay' }), [])
+  assert.deepEqual(validateConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(40), CLIENT_ORIGIN: 'https://x.test', DATABASE_URL: 'postgres://x', PAYMENT_PROVIDER: 'razorpay', RAZORPAY_KEY_ID: 'k', RAZORPAY_KEY_SECRET: 's', RAZORPAY_WEBHOOK_SECRET: 'w' }), [])
+  assert.equal(validateConfig({ PAYMENT_PROVIDER: 'razorpay' }).length, 3) // keys required whenever Razorpay is selected
   assert.deepEqual(validateConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(40), CLIENT_ORIGIN: 'https://x.test', DATABASE_URL: 'postgres://x', ALLOW_MOCK_PAYMENTS: '1' }), [])
   t('production refuses weak/missing secrets, origin, database and mock payments (unless staging flag)')
 

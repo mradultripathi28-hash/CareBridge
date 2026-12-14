@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { patch } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, StatusBadge, Modal, SlotPicker, Tabs, fmtDate, fmtTime, todayISO, inr, Stat } from '../ui.jsx'
-import { Records, Labs, Billing } from './PatientTabs.jsx'
+import { Records, Labs, Billing, Transactions } from './PatientTabs.jsx'
 import { InsuranceProfile } from './InsuranceProfile.jsx'
 
 function Row({ a, onCancel, onResched }) {
@@ -29,12 +29,13 @@ export default function PatientDashboard() {
   const [tab, setTab] = useState('appointments')
   return (
     <div className="space-y-6">
-      <Tabs value={tab} onChange={setTab} tabs={[['appointments', 'Appointments'], ['records', 'Medical records'], ['labs', 'Lab reports'], ['billing', 'Billing'], ['insurance', 'Insurance & profile']]} />
+      <Tabs value={tab} onChange={setTab} tabs={[['appointments', 'Appointments'], ['records', 'Medical records'], ['labs', 'Lab reports'], ['billing', 'Billing'], ['payments', 'Payment history'], ['insurance', 'Insurance & profile']]} />
       {tab === 'insurance' && <InsuranceProfile />}
       {tab === 'appointments' && <Appointments />}
       {tab === 'records' && <Records />}
       {tab === 'labs' && <Labs />}
       {tab === 'billing' && <Billing />}
+      {tab === 'payments' && <Transactions />}
     </div>
   )
 }

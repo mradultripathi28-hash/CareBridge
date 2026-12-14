@@ -13,6 +13,7 @@ import reportRoutes from './routes/reports.js'
 import pharmacyRoutes from './routes/pharmacy.js'
 import insuranceRoutes from './routes/insurance.js'
 import assistantRoutes from './routes/assistant.js'
+import webhookRoutes from './routes/webhooks.js'
 import { securityHeaders, requestLog } from './security.js'
 import { one } from './db.js'
 
@@ -23,10 +24,11 @@ export function createApp() {
   app.use(requestLog)
   app.use(securityHeaders)
   app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? /^http:\/\/localhost:\d+$/ }))
-  app.use(express.json({ limit: '3mb' })) // lab files arrive as base64 (max 1.5 MB decoded)
+  app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/api/webhooks/')) req.rawBody = buf } })) // lab files arrive as base64 (max 1.5 MB decoded)
   app.get('/health', async (_req, res) => {
     try { await one('SELECT 1'); res.json({ ok: true }) } catch { res.status(503).json({ ok: false }) }
   })
+  app.use('/api/webhooks', webhookRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/lab', labRoutes)
   app.use('/api/billing', billingRoutes)

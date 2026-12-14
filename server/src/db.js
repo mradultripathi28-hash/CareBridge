@@ -249,6 +249,33 @@ export async function migrate() {
       used_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS payment_attempts (
+      id SERIAL PRIMARY KEY,
+      invoice_id INT NOT NULL REFERENCES invoices(id),
+      patient_id INT NOT NULL REFERENCES users(id),
+      provider TEXT NOT NULL,
+      provider_order_id TEXT NOT NULL UNIQUE,
+      provider_payment_id TEXT,
+      amount INT NOT NULL CHECK (amount > 0),
+      currency TEXT NOT NULL DEFAULT 'INR',
+      status TEXT NOT NULL DEFAULT 'created' CHECK (status IN ('created','pending','paid','failed','cancelled','expired','duplicate')),
+      idempotency_key TEXT,
+      failure_reason TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      completed_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_open_attempt ON payment_attempts (invoice_id) WHERE status IN ('created','pending');
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_attempt_idem ON payment_attempts (patient_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS payment_webhook_events (
+      id SERIAL PRIMARY KEY,
+      event_id TEXT NOT NULL UNIQUE,
+      event_type TEXT NOT NULL,
+      order_id TEXT,
+      payment_id TEXT,
+      outcome TEXT,
+      received_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     ALTER TABLE invoices ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'consultation';
     CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_kind ON invoices (appointment_id, kind);
     CREATE TABLE IF NOT EXISTS dispensations (

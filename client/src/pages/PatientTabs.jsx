@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { download, post } from '../api.js'
+import { useAuth } from '../auth.jsx'
+import { payOnline } from '../checkout.js'
 import { useFetch, Loading, ErrorMsg, fmtDate, inr } from '../ui.jsx'
 import { printPrescription, printReceipt } from '../print.js'
 
@@ -67,11 +69,24 @@ export function Billing() {
   const { data, error, loading, reload } = useFetch('/billing/mine')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(null)
+  const [note, setNote] = useState('')
+  const cfg = useFetch('/billing/config')
+  const { user } = useAuth()
   if (loading || error) return <Loading error={error} retry={reload} />
   if (!data.length) return <p className="card text-center text-sm text-gray-500">No invoices yet. They appear after a completed consultation.</p>
+  const live = cfg.data?.provider === 'razorpay'
   const pay = async (inv) => {
-    setMsg(''); setBusy(inv.id)
-    try { await post(`/billing/${inv.id}/pay`); reload() } catch (e) { setMsg(e.message); reload() } finally { setBusy(null) }
+    setMsg(''); setNote(''); setBusy(inv.id)
+    try {
+      if (live) {
+        const r = await payOnline(inv, user)
+        if (r.status === 'paid') setNote(`Payment received for ${inv.number}. Your receipt is ready.`)
+        else if (r.status === 'pending') setNote('Your payment is being confirmed by the bank. This page will show it once it is complete; do not pay again.')
+        else if (r.status === 'cancelled') setNote('Payment cancelled. You have not been charged.')
+        else setMsg(r.failureReason ? `Payment failed: ${r.failureReason}` : 'Payment failed. You have not been charged; please try again.')
+      } else await post(`/billing/${inv.id}/pay`)
+      reload()
+    } catch (e) { setMsg(e.message); reload() } finally { setBusy(null) }
   }
   const claim = async (inv) => {
     setMsg(''); setBusy(inv.id)
@@ -80,6 +95,7 @@ export function Billing() {
   return (
     <div className="space-y-4">
       <ErrorMsg>{msg}</ErrorMsg>
+      {note && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{note}</p>}
       {data.map((inv) => (
         <article key={inv.id} className="card">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -98,12 +114,36 @@ export function Billing() {
             {inv.status === 'unpaid' && inv.payable > 0 && inv.claim_status !== 'submitted' && <button className="btn" disabled={busy === inv.id} onClick={() => pay(inv)}>{busy === inv.id ? 'Processing…' : `Pay ${inr(inv.payable)} online`}</button>}
             {inv.status === 'unpaid' && inv.payable === 0 && <span className="text-sm text-green-700">Fully covered by insurance; the clinic will settle this invoice.</span>}
             {inv.status === 'unpaid' && inv.payable > 0 && !['submitted', 'approved'].includes(inv.claim_status) && <button className="btn-ghost" disabled={busy === inv.id} onClick={() => claim(inv)}>Claim insurance</button>}
-            {inv.status === 'unpaid' && <span className="text-xs text-gray-500">Test-mode gateway: no real money moves.</span>}
+            {inv.status === 'unpaid' && cfg.data && !live && <span className="text-xs text-gray-500">Test-mode gateway: no real money moves.</span>}
             {inv.payment && <span className="text-sm text-green-700">Paid {inv.payment.date} · {inv.payment.method} · {inv.payment.txn_id}</span>}
-            <button className="btn-ghost ml-auto" onClick={() => printReceipt(inv) || setMsg('Allow pop-ups to print.')}>{inv.status === 'paid' ? 'Receipt' : 'Invoice'}</button>
+            {inv.status === 'paid' && <button className="btn-ghost ml-auto" onClick={() => download(`/billing/${inv.id}/receipt.pdf`, `Receipt-${inv.number}.pdf`).catch((e) => setMsg(e.message))}>Download receipt (PDF)</button>}
+            <button className={`btn-ghost ${inv.status === 'paid' ? '' : 'ml-auto'}`} onClick={() => printReceipt(inv) || setMsg('Allow pop-ups to print.')}>{inv.status === 'paid' ? 'Print' : 'Invoice'}</button>
           </div>
         </article>
       ))}
     </div>
+  )
+}
+
+const STATUS_STYLE = { paid: 'bg-green-100 text-green-800', failed: 'bg-red-100 text-red-800', cancelled: 'bg-gray-200 text-gray-600', expired: 'bg-gray-200 text-gray-600', duplicate: 'bg-purple-100 text-purple-800', pending: 'bg-amber-100 text-amber-800', created: 'bg-amber-100 text-amber-800' }
+
+export function Transactions({ admin = false }) {
+  const { data, error, loading, reload } = useFetch('/billing/transactions')
+  if (loading || error) return <Loading error={error} retry={reload} />
+  if (!data.length) return <p className="card text-center text-sm text-gray-500">No online payment attempts yet.</p>
+  return (
+    <section className="card overflow-x-auto">
+      {admin && data.some((t) => t.status === 'duplicate') && <p className="mb-3 rounded-lg bg-purple-50 p-3 text-sm text-purple-900">Payments marked <b>duplicate</b> were captured for an invoice that was already paid. Refund them from the Razorpay dashboard.</p>}
+      <table className="w-full text-sm">
+        <thead><tr className="border-b text-left text-gray-500"><th className="py-1 pr-3">Date</th><th className="pr-3">Invoice</th>{admin && <th className="pr-3">Patient</th>}<th className="pr-3 text-right">Amount</th><th className="pr-3">Status</th><th>Reference</th></tr></thead>
+        <tbody>{data.map((t) => (
+          <tr key={t.id} className="border-b border-gray-100">
+            <td className="py-1 pr-3">{String(t.created_at).slice(0, 10)}</td><td className="pr-3">{t.invoice_number}</td>{admin && <td className="pr-3">{t.patient_name}</td>}
+            <td className="pr-3 text-right">{inr(t.amount)}</td>
+            <td className="pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLE[t.status] ?? ''}`}>{t.status}</span>{t.failure_reason && <span className="ml-2 text-xs text-gray-500">{t.failure_reason}</span>}</td>
+            <td className="font-mono text-xs">{t.provider_payment_id ?? t.provider_order_id}</td>
+          </tr>))}</tbody>
+      </table>
+    </section>
   )
 }
