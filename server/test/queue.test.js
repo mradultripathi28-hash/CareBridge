@@ -1,6 +1,7 @@
 // Job/queue plumbing without Redis: inline fallback, the cron drain endpoint, admin system status.
 import './setup.js'
 import assert from 'node:assert/strict'
+delete process.env.REDIS_URL // this suite is about the no-Redis path, even when CI provides one
 process.env.CRON_SECRET = 'c'.repeat(32)
 const { createApp } = await import('../src/app.js')
 const { seed } = await import('../src/seed.js')
