@@ -267,6 +267,19 @@ export async function migrate() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS consents_user ON consents (user_id, purpose, id DESC);
+    -- Patient requests the clinic must act on: correct my data, close my account.
+    CREATE TABLE IF NOT EXISTS account_requests (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id),
+      kind TEXT NOT NULL CHECK (kind IN ('correction','closure')),
+      detail TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','declined')),
+      admin_note TEXT NOT NULL DEFAULT '',
+      handled_by INT REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      handled_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_open_request ON account_requests (user_id, kind) WHERE status = 'open';
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

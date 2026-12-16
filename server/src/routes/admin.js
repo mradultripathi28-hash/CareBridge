@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
-import { audit, sendResetLink } from '../services.js'
+import { audit, notify, sendResetLink } from '../services.js'
 import { query, one, tx } from '../db.js'
 import { verifyChain } from '../auditchain.js'
 import { HttpError, wrap, auth, todayStr, isDate, APPT_SELECT } from '../util.js'
@@ -147,6 +147,30 @@ r.patch('/staff/:id', wrap(async (req, res) => {
   if (!u) throw new HttpError(404, 'Staff account not found')
   await audit(req.user.id, req.body.active ? 'staff_reactivated' : 'staff_deactivated', 'user', u.id)
   res.json(u)
+}))
+
+// ---- Patient requests (data correction, account closure) ----
+r.get('/requests', wrap(async (req, res) => {
+  const s = req.query.status
+  res.json(await query(`SELECT q.id, q.kind, q.detail, q.status, q.admin_note, q.created_at, q.handled_at, u.id AS user_id, u.name AS patient_name, u.email AS patient_email
+    FROM account_requests q JOIN users u ON u.id=q.user_id ${s ? 'WHERE q.status=$1' : ''} ORDER BY (q.status='open') DESC, q.id DESC LIMIT 200`, s ? [String(s)] : []))
+}))
+// Closing an account deactivates it at once. Medical and billing records are KEPT: they may have to be retained by law.
+r.post('/requests/:id/resolve', wrap(async (req, res) => {
+  const decision = req.body?.decision
+  if (!['done', 'declined'].includes(decision)) throw new HttpError(400, 'decision must be done or declined')
+  const note = String(req.body?.note ?? '').trim().slice(0, 500)
+  if (decision === 'declined' && !note) throw new HttpError(400, 'Please give the patient a reason')
+  const q = await one(`SELECT id, user_id, kind, status FROM account_requests WHERE id=$1`, [Number(req.params.id)])
+  if (!q) throw new HttpError(404, 'Request not found')
+  if (q.status !== 'open') throw new HttpError(409, 'This request was already handled')
+  await tx(async (t) => {
+    await t(`UPDATE account_requests SET status=$1, admin_note=$2, handled_by=$3, handled_at=now() WHERE id=$4`, [decision, note, req.user.id, q.id])
+    if (decision === 'done' && q.kind === 'closure') await t(`UPDATE users SET active=false WHERE id=$1 AND role='patient'`, [q.user_id])
+  })
+  await audit(req.user.id, `request_${decision}`, 'account_request', q.id)
+  if (!(decision === 'done' && q.kind === 'closure')) await notify(q.user_id, 'request', decision === 'done' ? 'Your request was completed' : 'Your request was declined', note || 'Your request has been handled by the clinic.')
+  res.json({ ok: true })
 }))
 
 // Integrity check of the audit hash chain. Detects edits and removals; see docs/AUDIT_CHAIN.md for what it cannot detect.

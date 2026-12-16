@@ -18,6 +18,7 @@ import internalRoutes from './routes/internal.js'
 import systemRoutes from './routes/system.js'
 import messageRoutes from './routes/messages.js'
 import privacyRoutes from './routes/privacy.js'
+import patientRoutes from './routes/patient.js'
 import { securityHeaders, requestLog } from './security.js'
 import { one } from './db.js'
 
@@ -37,6 +38,7 @@ export function createApp() {
   app.use('/api/admin/system', systemRoutes)
   app.use('/api/admin/messages', messageRoutes)
   app.use('/api/privacy', privacyRoutes)
+  app.use('/api/patient', patientRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/lab', labRoutes)
   app.use('/api/billing', billingRoutes)

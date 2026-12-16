@@ -12,6 +12,7 @@ export function InsuranceProfile() {
       <Claims />
       <NotificationPrefs />
       <PrivacyCard />
+      <AccountRequests />
       <ChangePassword />
     </div>
   )
@@ -189,6 +190,38 @@ function PrivacyCard() {
         <button className="btn-ghost" onClick={() => download('/privacy/export', 'carebridge-my-data.json').catch((e) => setMsg(e.message))}>Download a copy of my data</button>
         <p className="mt-1 text-xs text-gray-500">A JSON file with your profile, visits, records, bills, claims and messages. Files such as lab reports are listed by name; download them from their own tabs.</p>
       </div>
+    </section>
+  )
+}
+
+function AccountRequests() {
+  const { data, error, loading, reload } = useFetch('/patient/requests')
+  const [kind, setKind] = useState('correction')
+  const [detail, setDetail] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (loading || error) return <Loading error={error} retry={reload} />
+  const submit = async (e) => {
+    e.preventDefault(); setMsg(''); setBusy(true)
+    try { await post('/patient/requests', { kind, detail }); setDetail(''); reload() } catch (ex) { setMsg(ex.message) } finally { setBusy(false) }
+  }
+  const label = { correction: 'Correct my information', closure: 'Close my account' }
+  return (
+    <section className="card">
+      <h2 className="mb-1 font-semibold text-brand-dark">Requests to the clinic</h2>
+      <p className="mb-3 text-sm text-gray-600">Ask for wrong information to be corrected, or for your account to be closed. Closing deactivates your sign-in; your medical and billing records are kept for as long as the clinic must keep them.</p>
+      <ErrorMsg>{msg}</ErrorMsg>
+      <form onSubmit={submit} className="space-y-3">
+        <div><label className="label" htmlFor="rk">Request</label>
+          <select id="rk" className="input" value={kind} onChange={(e) => setKind(e.target.value)}><option value="correction">{label.correction}</option><option value="closure">{label.closure}</option></select></div>
+        <div><label className="label" htmlFor="rd">Details</label><textarea id="rd" required minLength={5} maxLength={1000} rows={3} className="input" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={kind === 'correction' ? 'What is wrong, and what should it say?' : 'Anything the clinic should know'} /></div>
+        <button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button>
+      </form>
+      {data.length > 0 && (
+        <ul className="mt-4 divide-y divide-gray-100 text-sm">{data.map((q) => (
+          <li key={q.id} className="py-2"><p><span className="font-medium">{label[q.kind]}</span> · <span className="capitalize">{q.status}</span> · {String(q.created_at).slice(0, 10)}</p>
+            <p className="text-gray-600">{q.detail}</p>{q.admin_note && <p className="text-gray-700">Clinic: {q.admin_note}</p>}</li>))}</ul>
+      )}
     </section>
   )
 }

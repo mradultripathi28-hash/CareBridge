@@ -75,6 +75,23 @@ async function loadFor(req) {
   return a
 }
 
+// Calendar file (.ics) for one appointment, for its own patient or doctor. Times are the clinic's local time
+// (CLINIC_UTC_OFFSET_MIN, default +05:30) converted to UTC; visits are assumed to last 30 minutes.
+r.get('/:id/calendar.ics', auth('patient', 'doctor'), wrap(async (req, res) => {
+  const a = await loadFor(req)
+  const off = Number(process.env.CLINIC_UTC_OFFSET_MIN ?? 330)
+  const start = new Date(Date.parse(`${a.date}T${a.start_time}:00Z`) - off * 60000)
+  const end = new Date(start.getTime() + 30 * 60000)
+  const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const esc = (s) => String(s).replace(/([,;\\])/g, '\\$1').replace(/\r?\n/g, '\\n')
+  const who = req.user.role === 'patient' ? `Appointment with ${a.doctor_name}` : `Appointment: ${a.patient_name}`
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CareBridge//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:appt-${a.id}@carebridge`, `DTSTAMP:${fmt(new Date())}`, `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`,
+    `SUMMARY:${esc(who)}`, `DESCRIPTION:${esc(`Booking ${a.code}${a.consult_mode === 'video' ? ' (video consultation)' : ''}`)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+  res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="appointment-${a.code}.ics"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' })
+  res.send(ics)
+}))
+
 // Join details for a video consultation. Only the appointment's own patient and doctor, inside the join window.
 // NOTE: the public Jitsi server has no per-user auth, so the unguessable room id is the access control.
 // For production, self-host Jitsi with JWT auth (set JITSI_DOMAIN) so rooms are bound to signed tokens.
