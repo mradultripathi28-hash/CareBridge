@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { get, put, post, setToken } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, inr, fmtDate } from '../ui.jsx'
+import { ClaimDetail } from './ClaimDetail.jsx'
 
 export function InsuranceProfile() {
   return (
@@ -19,8 +20,10 @@ function Policy() {
   const [f, setF] = useState(null)
   const [err, setErr] = useState('')
   const [ok, setOk] = useState(false)
+  const [providers, setProviders] = useState([])
+  useEffect(() => { get('/insurance/providers').then((r) => setProviders(r.providers)).catch(() => {}) }, [])
   useEffect(() => {
-    get('/insurance/policy').then((p) => setF(p ?? { provider: '', policy_number: '', member_id: '', valid_until: '' })).catch((e) => setErr(e.message))
+    get('/insurance/policy').then((p) => setF(p ?? { provider: '', provider_id: null, policy_number: '', member_id: '', valid_until: '' })).catch((e) => setErr(e.message))
   }, [])
   if (!f) return <Loading error={err} />
   const set = (k) => (e) => { setOk(false); setF({ ...f, [k]: e.target.value }) }
@@ -31,7 +34,12 @@ function Policy() {
   return (
     <form onSubmit={save} className="card space-y-3">
       <h2 className="font-semibold text-brand">Insurance policy</h2>
-      <div><label className="label" htmlFor="ip">Provider</label><input id="ip" required className="input" value={f.provider} onChange={set('provider')} /></div>
+      <div><label className="label" htmlFor="ipr">Insurer</label>
+        <select id="ipr" className="input" value={f.provider_id ?? ''} onChange={(e) => { setOk(false); setF({ ...f, provider_id: e.target.value ? Number(e.target.value) : null }) }}>
+          <option value="">{providers.length ? 'Other (type the name below)' : 'Type the name below'}</option>
+          {providers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select></div>
+      {!f.provider_id && <div><label className="label" htmlFor="ip">Insurer name</label><input id="ip" required className="input" value={f.provider} onChange={set('provider')} /></div>}
       <div className="grid grid-cols-2 gap-3">
         <div><label className="label" htmlFor="in">Policy number</label><input id="in" required className="input" value={f.policy_number} onChange={set('policy_number')} /></div>
         <div><label className="label" htmlFor="im">Member ID</label><input id="im" className="input" value={f.member_id} onChange={set('member_id')} /></div>
@@ -69,17 +77,24 @@ function Profile() {
 
 function Claims() {
   const { data, error, loading, reload } = useFetch('/insurance/claims/mine')
+  const [open, setOpen] = useState(null)
   return (
     <section className="card lg:col-span-2">
       <h2 className="mb-2 font-semibold text-brand">My claims</h2>
       {loading || error ? <Loading error={error} retry={reload} /> : data.length === 0 ? <p className="text-sm text-gray-500">No claims yet.</p> : (
         <ul>
           {data.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 py-2 text-sm last:border-0">
-              <span>{c.invoice_number} · {c.provider} · claimed {inr(c.claimed_amount)} · {fmtDate(c.date)}{c.note ? ` · “${c.note}”` : ''}</span>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${c.status === 'approved' ? 'bg-green-100 text-green-800' : c.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
-                {c.status === 'approved' ? `approved ${inr(c.approved_amount)}` : c.status}
-              </span>
+            <li key={c.id} className="border-b border-gray-100 py-2 text-sm last:border-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{c.invoice_number} · {c.provider} · claimed {inr(c.claimed_amount)} · {fmtDate(c.date)}{c.note ? ` · “${c.note}”` : ''}</span>
+                <span className="flex items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === 'approved' ? 'bg-green-100 text-green-800' : c.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
+                    {c.outcome === 'partially_approved' ? `partly approved ${inr(c.approved_amount)}` : c.status === 'approved' ? `approved ${inr(c.approved_amount)}` : c.status}
+                  </span>
+                  <button className="btn-ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Hide' : 'Details'}</button>
+                </span>
+              </div>
+              {open === c.id && <ClaimDetail claim={c} canUpload onChanged={reload} />}
             </li>
           ))}
         </ul>

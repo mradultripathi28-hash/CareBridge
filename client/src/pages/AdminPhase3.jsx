@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { get, post, put } from '../api.js'
 import { useFetch, Loading, ErrorMsg, Modal, Tabs, fmtDate, inr } from '../ui.jsx'
+import { ClaimDetail } from './ClaimDetail.jsx'
+import { ProvidersAdmin, Reconciliation, SettleModal } from './AdminInsurance.jsx'
 
 export function Pharmacy() {
   const [tab, setTab] = useState('queue')
@@ -178,7 +180,21 @@ function Dispense({ c, onClose, onDone }) {
 }
 
 export function ClaimsAdmin() {
+  const [part, setPart] = useState('claims')
+  return (
+    <div className="space-y-4">
+      <Tabs value={part} onChange={setPart} tabs={[['claims', 'Claims'], ['insurers', 'Insurers'], ['recon', 'Reconciliation']]} />
+      {part === 'claims' && <ClaimList />}
+      {part === 'insurers' && <ProvidersAdmin />}
+      {part === 'recon' && <Reconciliation />}
+    </div>
+  )
+}
+
+function ClaimList() {
   const [status, setStatus] = useState('submitted')
+  const [open, setOpen] = useState(null)
+  const [settle, setSettle] = useState(null)
   const { data, error, loading, reload } = useFetch(`/insurance/claims${status ? `?status=${status}` : ''}`)
   const [target, setTarget] = useState(null)
   return (
@@ -190,15 +206,22 @@ export function ClaimsAdmin() {
       {loading || error ? <Loading error={error} retry={reload} /> : data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No claims here.</p> : (
         <ul>
           {data.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
-              <div><p className="font-semibold">{c.patient_name} <span className="font-normal text-gray-500">· {c.invoice_number} · invoice {inr(c.invoice_total)}</span></p>
+            <li key={c.id} className="border-b border-gray-100 py-3 last:border-0">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{c.patient_name} <span className="font-normal text-gray-500">· {c.invoice_number} · invoice {inr(c.invoice_total)}</span></p>
                 <p className="text-sm text-gray-600">{c.provider} · policy {c.policy_number}{c.member_id ? ` · member ${c.member_id}` : ''} · claimed {inr(c.claimed_amount)}{c.status === 'approved' ? ` · approved ${inr(c.approved_amount)}` : ''}{c.note ? ` · “${c.note}”` : ''}</p></div>
-              {c.status === 'submitted' ? <button className="btn" onClick={() => setTarget(c)}>Review</button> : <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold capitalize">{c.status}</span>}
+              <div className="flex items-center gap-2">
+                {c.documents > 0 && <span className="text-xs text-gray-500">{c.documents} doc{c.documents === 1 ? '' : 's'}</span>}
+                <button className="btn-ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Hide' : 'Details'}</button>
+                {c.status === 'approved' && c.settled_amount < c.approved_amount && <button className="btn-ghost" onClick={() => setSettle(c)}>Record insurer payment</button>}
+                {c.status === 'submitted' ? <button className="btn" onClick={() => setTarget(c)}>Review</button> : <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold capitalize">{c.outcome === 'partially_approved' ? 'partly approved' : c.status}</span>}
+              </div></div>
+              {open === c.id && <ClaimDetail claim={c} />}
             </li>
           ))}
         </ul>
       )}
       {target && <Decide c={target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); reload() }} />}
+      {settle && <SettleModal c={settle} onClose={() => setSettle(null)} onDone={() => { setSettle(null); reload() }} />}
     </section>
   )
 }

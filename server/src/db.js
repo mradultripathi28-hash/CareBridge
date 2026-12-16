@@ -347,5 +347,47 @@ export async function migrate() {
       decided_at TIMESTAMPTZ
     );
     CREATE UNIQUE INDEX IF NOT EXISTS uniq_active_claim ON insurance_claims (invoice_id) WHERE status IN ('submitted','approved');
+    CREATE TABLE IF NOT EXISTS insurance_providers (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      adapter TEXT NOT NULL DEFAULT 'manual',
+      active BOOLEAN NOT NULL DEFAULT true,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_provider_name ON insurance_providers (lower(name));
+    ALTER TABLE insurance_policies ADD COLUMN IF NOT EXISTS provider_id INT REFERENCES insurance_providers(id);
+    ALTER TABLE insurance_claims ADD COLUMN IF NOT EXISTS settled_amount INT NOT NULL DEFAULT 0 CHECK (settled_amount >= 0);
+    ALTER TABLE insurance_claims ADD COLUMN IF NOT EXISTS last_settled_at TIMESTAMPTZ;
+    CREATE TABLE IF NOT EXISTS claim_events (
+      id SERIAL PRIMARY KEY,
+      claim_id INT NOT NULL REFERENCES insurance_claims(id) ON DELETE CASCADE,
+      event TEXT NOT NULL,
+      actor_user_id INT REFERENCES users(id) ON DELETE SET NULL,
+      amount INT,
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS claim_events_claim ON claim_events (claim_id, id);
+    -- Claims that existed before the timeline get their history reconstructed once (idempotent).
+    INSERT INTO claim_events (claim_id, event, amount, created_at)
+      SELECT c.id, 'submitted', c.claimed_amount, c.created_at FROM insurance_claims c
+      WHERE NOT EXISTS (SELECT 1 FROM claim_events e WHERE e.claim_id = c.id);
+    INSERT INTO claim_events (claim_id, event, amount, detail, created_at)
+      SELECT c.id, CASE WHEN c.status='approved' THEN CASE WHEN c.approved_amount < c.claimed_amount THEN 'partially_approved' ELSE 'approved' END ELSE 'rejected' END,
+             c.approved_amount, c.note, c.decided_at
+      FROM insurance_claims c
+      WHERE c.status <> 'submitted' AND c.decided_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM claim_events e WHERE e.claim_id = c.id AND e.event IN ('approved','partially_approved','rejected'));
+    CREATE TABLE IF NOT EXISTS claim_documents (
+      id SERIAL PRIMARY KEY,
+      claim_id INT NOT NULL REFERENCES insurance_claims(id) ON DELETE CASCADE,
+      file_name TEXT NOT NULL,
+      file_type TEXT NOT NULL,
+      size INT NOT NULL,
+      file_data TEXT,
+      file_key TEXT,
+      uploaded_by INT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
   `)
 }
