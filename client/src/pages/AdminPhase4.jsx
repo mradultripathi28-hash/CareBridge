@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { get, patch, post } from '../api.js'
-import { useFetch, Loading, ErrorMsg } from '../ui.jsx'
-import { LabQueue } from './AdminPhase2.jsx'
+import { useFetch, Loading, ErrorMsg, Tabs } from '../ui.jsx'
+import { LabQueue, LabSummary } from './AdminPhase2.jsx'
+import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 import { Pharmacy } from './AdminPhase3.jsx'
 
 const ROLE_LABEL = { lab: 'Lab technician', pharmacist: 'Pharmacist' }
@@ -124,7 +125,14 @@ export function AuditLog() {
 }
 
 export function LabDashboard() {
-  return <div className="space-y-6"><h1 className="text-3xl font-bold text-brand-dark">Lab</h1><LabQueue /></div>
+  const [tab, setTab] = useState('work')
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-bold text-brand-dark">Lab</h1>
+      <Tabs value={tab} onChange={setTab} tabs={[['work', 'Work list'], ['account', 'Account']]} />
+      {tab === 'work' ? <><LabSummary /><LabQueue /></> : <><NotificationPrefs /><ChangePassword /></>}
+    </div>
+  )
 }
 export function PharmacyDashboard() {
   return <div className="space-y-6"><h1 className="text-3xl font-bold text-brand-dark">Pharmacy</h1><Pharmacy /></div>

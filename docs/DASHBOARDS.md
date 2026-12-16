@@ -14,3 +14,11 @@
 - **Availability & time off:** weekly hours as before, plus time-off periods. No slots are offered on those dates (applies to booking and rescheduling). On adding time off the doctor sees the booked visits in the period, or can choose to cancel them and notify the patients. Table `doctor_time_off`.
 - **Account:** notification settings and change password (doctors previously had no way to change their password while signed in).
 - Not included: e-prescription templates, a stand-alone patient messaging channel, recurring or partial-day time off.
+
+## Lab (`/lab`): done
+- **Summary:** waiting, overdue (waiting over 24 h), completed today and in 7 days, oldest waiting age (`GET /api/lab/summary`). The same work list is also used in the admin dashboard's Lab tab.
+- **Work list:** waiting requests oldest first with an age badge and an *Overdue* flag; search by patient or test name.
+- **Publish once:** a result that is already published can no longer be silently overwritten through the publish route (it answers 409). **Behaviour change:** previously a second publish replaced the result and deleted the old file.
+- **Correct result:** needs a reason (5-300 chars) and a real change; the earlier text **and file** are kept in `lab_result_history`, patient and doctor are notified, the change is audited, and patients/doctors see a "Corrected on" note. Lab/admin can open the history and download earlier files (audited). Text-only corrections keep the current file.
+- **Account:** notification settings and change password.
+- Not included: a test catalog with reference ranges and prices, structured numeric results with abnormal flags, sample collection/barcode tracking, rejecting a request (e.g. sample unsuitable), printing a worklist.

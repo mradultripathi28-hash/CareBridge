@@ -89,11 +89,13 @@ try {
     assert.equal(r.status, expect, `download expected ${expect}`)
     if (expect === 200) { assert.equal(r.headers.get('x-content-type-options'), 'nosniff'); assert.deepEqual(Buffer.from(await r.arrayBuffer()), bytes) }
   }
-  // replacing the file removes the old one from storage
+  // a published result cannot be silently replaced; a correction keeps the old file in the history
   const again = await call('POST', `/lab/${lr.body.id}/result`, { resultText: 'Revised', file: { name: 'cbc2.pdf', type: 'application/pdf', data: Buffer.from('%PDF second').toString('base64') } }, lab)
-  assert.equal(again.status, 200)
-  assert.ok(!existsSync(path.join(dir, row.file_key))); assert.equal(readdirSync(dir).length, 1)
-  t('lab files live outside the database, are served only to owner/doctor/lab/admin, and replaced files are removed')
+  assert.equal(again.status, 409)
+  const fix = await call('POST', `/lab/${lr.body.id}/amend`, { reason: 'Wrong file attached', resultText: 'Revised', file: { name: 'cbc2.pdf', type: 'application/pdf', data: Buffer.from('%PDF second').toString('base64') } }, lab)
+  assert.equal(fix.status, 200); assert.equal(fix.body.amendments, 1)
+  assert.ok(existsSync(path.join(dir, row.file_key))); assert.equal(readdirSync(dir).length, 2)
+  t('lab files live outside the database, are served only to owner/doctor/lab/admin, and corrections keep the old file')
 
   // legacy rows (file stored in the database before) still download
   const legacy = await call('POST', `/lab`, { appointmentId: appt.id, testName: 'Old' }, doctor)

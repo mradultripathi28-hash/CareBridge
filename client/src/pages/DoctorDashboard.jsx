@@ -101,6 +101,7 @@ function DoctorLabs() {
                 <p className="font-semibold">{l.test_name} <span className="font-normal text-gray-500">· {l.patient_name}</span></p>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${l.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{l.status}</span>
               </div>
+              {l.amendments > 0 && <p className="mt-1 text-xs font-semibold text-amber-800">Corrected on {String(l.amended_at).slice(0, 10)}</p>}
               {l.result_text && <p className="mt-1 text-sm whitespace-pre-wrap text-gray-700">{l.result_text}</p>}
               {l.has_file && <button className="btn-ghost mt-2" onClick={() => download(`/lab/${l.id}/file`, l.file_name).catch((e) => setMsg(e.message))}>Download {l.file_name}</button>}
             </li>

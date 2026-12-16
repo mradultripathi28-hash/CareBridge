@@ -56,6 +56,7 @@ export function Labs() {
               <div><p className="font-semibold">{l.test_name}</p><p className="text-sm text-gray-500">Requested by {l.doctor_name} · {fmtDate(l.created_at.slice(0, 10))}</p></div>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${l.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{l.status === 'completed' ? 'Report ready' : 'Awaiting result'}</span>
             </div>
+            {l.amendments > 0 && <p className="mt-2 text-xs font-semibold text-amber-800">Corrected on {String(l.amended_at).slice(0, 10)}. This is the latest version.</p>}
             {l.result_text && <p className="mt-2 rounded-lg bg-gray-50 p-3 text-sm whitespace-pre-wrap">{l.result_text}</p>}
             {l.has_file && <button className="btn-ghost mt-2" onClick={() => download(`/lab/${l.id}/file`, l.file_name).catch((e) => setMsg(e.message))}>Download {l.file_name}</button>}
           </li>

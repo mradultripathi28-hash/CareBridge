@@ -95,7 +95,7 @@ try {
   assert.equal((await call('GET', `/lab/${lab.id}/file`, null, doctor, true)).status, 200)
   assert.equal((await call('GET', '/lab/mine', null, patient)).body[0].status, 'completed')
   const oversize = 'A'.repeat(2.2 * 1024 * 1024)
-  assert.equal((await call('POST', `/lab/${lab.id}/result`, { file: { name: 'big.pdf', type: 'application/pdf', data: oversize } }, admin)).status, 413)
+  assert.equal((await call('POST', `/lab/${lab.id}/amend`, { reason: 'size check', file: { name: 'big.pdf', type: 'application/pdf', data: oversize } }, admin)).status, 413)
   t('lab results: admin-only upload, type/size checks, owner/doctor/admin download only')
 
   // Billing

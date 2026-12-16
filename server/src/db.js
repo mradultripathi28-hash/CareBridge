@@ -290,6 +290,20 @@ export async function migrate() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS doctor_time_off_idx ON doctor_time_off (doctor_id, from_date, to_date);
+    -- Earlier versions of a lab result that was corrected after publication (kept, never overwritten).
+    CREATE TABLE IF NOT EXISTS lab_result_history (
+      id SERIAL PRIMARY KEY,
+      lab_request_id INT NOT NULL REFERENCES lab_requests(id),
+      result_text TEXT,
+      file_name TEXT,
+      file_type TEXT,
+      file_data TEXT,
+      file_key TEXT,
+      reason TEXT NOT NULL,
+      amended_by INT REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS lab_history_req ON lab_result_history (lab_request_id);
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

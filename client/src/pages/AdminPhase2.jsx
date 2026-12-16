@@ -11,42 +11,85 @@ const readB64 = (file) => new Promise((res, rej) => {
   fr.readAsDataURL(file)
 })
 
+export function LabSummary() {
+  const { data } = useFetch('/lab/summary')
+  if (!data) return null
+  return (
+    <div className="grid gap-4 sm:grid-cols-4">
+      <Stat label="Waiting for result" value={data.waiting} />
+      <Stat label={`Overdue (over ${data.overdueAfterHours} h)`} value={data.overdue} hint={data.oldest_hours != null ? `Oldest waiting ${data.oldest_hours} h` : undefined} />
+      <Stat label="Completed today" value={data.completed_today} />
+      <Stat label="Completed in 7 days" value={data.completed_7d} />
+    </div>
+  )
+}
+
 export function LabQueue() {
   const [status, setStatus] = useState('requested')
-  const { data, error, loading, reload } = useFetch(`/lab/queue${status ? `?status=${status}` : ''}`)
+  const [q, setQ] = useState('')
+  const { data, error, loading, reload } = useFetch(`/lab/queue?${new URLSearchParams({ ...(status ? { status } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`)
   const [target, setTarget] = useState(null)
+  const [fix, setFix] = useState(null)
+  const [hist, setHist] = useState(null)
   const [msg, setMsg] = useState('')
   return (
     <section className="card">
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div><label className="label" htmlFor="ls">Show</label>
           <select id="ls" className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="requested">Awaiting result</option><option value="completed">Completed</option><option value="">All</option>
+            <option value="requested">Awaiting result (oldest first)</option><option value="completed">Completed</option><option value="">All</option>
           </select></div>
+        <div><label className="label" htmlFor="lq">Search patient or test</label><input id="lq" className="input" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       <ErrorMsg>{msg}</ErrorMsg>
-      {loading || error ? <Loading error={error} retry={reload} /> : data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Nothing here.</p> : (
+      {error ? <Loading error={error} retry={reload} /> : loading && !data ? <Loading /> : data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Nothing here.</p> : (
         <ul>
           {data.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
-              <div><p className="font-semibold">{l.test_name} <span className="font-normal text-gray-500">· {l.patient_name}</span></p>
+              <div><p className="font-semibold">{l.test_name} <span className="font-normal text-gray-500">· {l.patient_name}</span>
+                {l.status === 'requested' && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${l.overdue ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'}`}>{l.overdue ? 'Overdue · ' : ''}{l.age_hours < 1 ? 'new' : l.age_hours < 48 ? `${l.age_hours} h` : `${Math.floor(l.age_hours / 24)} d`}</span>}
+                {l.amendments > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Corrected</span>}</p>
                 <p className="text-sm text-gray-500">Requested by {l.doctor_name}{l.notes ? ` · ${l.notes}` : ''}</p>
                 {l.result_text && <p className="mt-1 text-sm whitespace-pre-wrap">{l.result_text}</p>}</div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {l.has_file && <button className="btn-ghost" onClick={() => download(`/lab/${l.id}/file`, l.file_name).catch((e) => setMsg(e.message))}>File</button>}
+                {l.amendments > 0 && <button className="btn-ghost" onClick={() => setHist(l)}>History</button>}
                 {l.status === 'requested' && <button className="btn" onClick={() => setTarget(l)}>Enter result</button>}
+                {l.status === 'completed' && <button className="btn-ghost" onClick={() => setFix(l)}>Correct result</button>}
               </div>
             </li>
           ))}
         </ul>
       )}
       {target && <ResultModal l={target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); reload() }} />}
+      {fix && <ResultModal l={fix} amend onClose={() => setFix(null)} onDone={() => { setFix(null); reload() }} />}
+      {hist && <HistoryModal l={hist} onClose={() => setHist(null)} />}
     </section>
   )
 }
 
-function ResultModal({ l, onClose, onDone }) {
-  const [text, setText] = useState('')
+function HistoryModal({ l, onClose }) {
+  const { data, error, loading } = useFetch(`/lab/${l.id}/history`)
+  const [msg, setMsg] = useState('')
+  return (
+    <Modal title={`Earlier versions — ${l.test_name}`} onClose={onClose}>
+      <ErrorMsg>{msg}</ErrorMsg>
+      {loading || error ? <Loading error={error} /> : (
+        <ul className="space-y-3">{data.map((h) => (
+          <li key={h.id} className="rounded-lg border border-gray-200 p-3 text-sm">
+            <p className="font-semibold">Corrected {String(h.created_at).slice(0, 16).replace('T', ' ')} by {h.amended_by ?? 'staff'}</p>
+            <p className="text-gray-700">Reason: {h.reason}</p>
+            {h.previous_text && <p className="mt-1 whitespace-pre-wrap text-gray-600">Before: {h.previous_text}</p>}
+            {h.has_file && <button className="btn-ghost mt-2" onClick={() => download(`/lab/${l.id}/history/${h.id}/file`, h.previous_file).catch((e) => setMsg(e.message))}>Earlier file: {h.previous_file}</button>}
+          </li>))}</ul>
+      )}
+    </Modal>
+  )
+}
+
+function ResultModal({ l, amend = false, onClose, onDone }) {
+  const [text, setText] = useState(amend ? (l.result_text ?? '') : '')
+  const [reason, setReason] = useState('')
   const [file, setFile] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,18 +105,21 @@ function ResultModal({ l, onClose, onDone }) {
     setErr(''); setBusy(true)
     try {
       const body = { resultText: text }
+      if (amend) body.reason = reason
       if (file) body.file = { name: file.name, type: file.type, data: await readB64(file) }
-      await post(`/lab/${l.id}/result`, body); onDone()
+      await post(`/lab/${l.id}/${amend ? 'amend' : 'result'}`, body); onDone()
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
   return (
-    <Modal title={`${l.test_name} — ${l.patient_name}`} onClose={onClose}>
+    <Modal title={`${amend ? 'Correct result: ' : ''}${l.test_name} — ${l.patient_name}`} onClose={onClose}>
       <div className="space-y-3">
+        {amend && <><p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">The earlier version is kept in the history. The patient and the doctor are told the result was corrected.</p>
+          <div><label className="label" htmlFor="rr">Reason for the correction</label><input id="rr" className="input" required minLength={5} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></div></>}
         <div><label className="label" htmlFor="rt">Result / findings</label><textarea id="rt" rows={4} maxLength={4000} className="input" value={text} onChange={(e) => setText(e.target.value)} /></div>
-        <div><label className="label" htmlFor="rf">Report file (PDF, PNG or JPEG, max 1.5 MB)</label><input id="rf" type="file" accept="application/pdf,image/png,image/jpeg" onChange={pick} className="text-sm" /></div>
+        <div><label className="label" htmlFor="rf">{amend ? 'Replace the report file (optional)' : 'Report file'} (PDF, PNG or JPEG, max 1.5 MB)</label><input id="rf" type="file" accept="application/pdf,image/png,image/jpeg" onChange={pick} className="text-sm" /></div>
         <ErrorMsg>{err}</ErrorMsg>
         <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Close</button>
-          <button className="btn" disabled={busy || (!text.trim() && !file)} onClick={save}>{busy ? 'Saving…' : 'Publish result'}</button></div>
+          <button className="btn" disabled={busy || (amend ? reason.trim().length < 5 : !text.trim() && !file)} onClick={save}>{busy ? 'Saving…' : amend ? 'Save correction' : 'Publish result'}</button></div>
       </div>
     </Modal>
   )
