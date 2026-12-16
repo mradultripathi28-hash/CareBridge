@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { get, patch, put, download } from '../api.js'
+import { get, patch, put, post, del, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, StatusBadge, Stat, Tabs, fmtDate, fmtTime, todayISO, DAYS } from '../ui.jsx'
+import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 import { ConsultationModal, HistoryModal } from './Consultation.jsx'
 
 // Completing a visit happens by finalizing the consultation, not by a status button.
@@ -12,8 +13,10 @@ export default function DoctorDashboard() {
   const { user } = useAuth()
   const [date, setDate] = useState(todayISO())
   const [tab, setTab] = useState('schedule')
+  const [view, setView] = useState('day')
   const stats = useFetch('/doctor/stats')
-  const appts = useFetch(`/doctor/appointments?date=${date}`)
+  const endDate = (() => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10) })()
+  const appts = useFetch(view === 'week' ? `/doctor/appointments?from=${date}&to=${endDate}` : `/doctor/appointments?date=${date}`)
   const [msg, setMsg] = useState('')
   const [consult, setConsult] = useState(null)
   const [history, setHistory] = useState(null)
@@ -40,23 +43,27 @@ export default function DoctorDashboard() {
           <Stat label="Patients seen / booked" value={stats.data.patients} />
         </div>
       )}
-      <Tabs value={tab} onChange={setTab} tabs={[['schedule', 'Appointments'], ['labs', 'Lab requests'], ['availability', 'My availability']]} />
+      <Tabs value={tab} onChange={setTab} tabs={[['schedule', 'Appointments'], ['patients', 'My patients'], ['followups', 'Follow-ups'], ['labs', 'Lab requests'], ['availability', 'Availability & time off'], ['account', 'Account']]} />
 
       {tab === 'schedule' ? (
         <section className="card">
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <div><label className="label" htmlFor="d">Day</label><input id="d" type="date" className="input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></div>
             <button className="btn-ghost" onClick={() => setDate(todayISO())}>Today</button>
+            <div className="flex gap-1" role="group" aria-label="View">
+              <button className={view === 'day' ? 'btn' : 'btn-ghost'} aria-pressed={view === 'day'} onClick={() => setView('day')}>Day</button>
+              <button className={view === 'week' ? 'btn' : 'btn-ghost'} aria-pressed={view === 'week'} onClick={() => setView('week')}>7 days</button>
+            </div>
           </div>
           <ErrorMsg>{msg}</ErrorMsg>
           {appts.loading || appts.error ? <Loading error={appts.error} retry={appts.reload} />
-            : appts.data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No appointments on {fmtDate(date)}.</p>
+            : appts.data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No appointments {view === 'week' ? `from ${fmtDate(date)} to ${fmtDate(endDate)}` : `on ${fmtDate(date)}`}.</p>
             : (
               <ul>
                 {appts.data.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
                     <div>
-                      <p className="font-semibold">{fmtTime(a.start_time)} — {a.patient_name}{a.consult_mode === 'video' && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Video</span>}</p>
+                      <p className="font-semibold">{view === 'week' && <span className="mr-2 text-gray-500">{fmtDate(a.date)}</span>}{fmtTime(a.start_time)} — {a.patient_name}{a.consult_mode === 'video' && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Video</span>}</p>
                       <p className="text-sm text-gray-600">{a.patient_phone ?? 'No phone'} · ID {a.code}{a.reason ? ` · “${a.reason}”` : ''}</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -72,7 +79,7 @@ export default function DoctorDashboard() {
               </ul>
             )}
         </section>
-      ) : tab === 'labs' ? <DoctorLabs /> : <Availability />}
+      ) : tab === 'labs' ? <DoctorLabs /> : tab === 'patients' ? <MyPatients onHistory={setHistory} /> : tab === 'followups' ? <FollowUps onHistory={setHistory} /> : tab === 'account' ? <><NotificationPrefs /><ChangePassword /></> : <><Availability /><TimeOff /></>}
       {consult && <ConsultationModal appt={consult} onClose={() => setConsult(null)} onDone={() => { setConsult(null); appts.reload(); stats.reload() }} />}
       {history && <HistoryModal appt={history} onClose={() => setHistory(null)} />}
     </div>
@@ -149,6 +156,80 @@ function Availability() {
         <button className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save availability'}</button>
         {saved && <span className="text-sm font-medium text-green-700">Saved ✓</span>}
       </div>
+    </section>
+  )
+}
+
+function MyPatients({ onHistory }) {
+  const [q, setQ] = useState('')
+  const { data, error, loading, reload } = useFetch(`/doctor/patients?q=${encodeURIComponent(q.trim())}`)
+  return (
+    <section className="card">
+      <div className="mb-4"><label className="label" htmlFor="pq">Search by name</label><input id="pq" className="input max-w-sm" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      {error ? <Loading error={error} retry={reload} /> : loading && !data ? <Loading /> : data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No patients found.</p> : (
+        <ul>{data.map((p) => (
+          <li key={p.patient_id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
+            <div><p className="font-semibold">{p.patient_name}</p>
+              <p className="text-sm text-gray-600">{p.patient_phone ?? 'No phone'} · {p.visits} completed visit{p.visits === 1 ? '' : 's'}{p.last_visit ? ` · last ${fmtDate(p.last_visit)}` : ''}{p.next_visit ? ` · next ${fmtDate(p.next_visit)}` : ''}</p></div>
+            <button className="btn-ghost" onClick={() => onHistory({ patient_id: p.patient_id, patient_name: p.patient_name })}>History</button>
+          </li>))}</ul>
+      )}
+    </section>
+  )
+}
+
+function FollowUps({ onHistory }) {
+  const { data, error, loading, reload } = useFetch('/doctor/followups')
+  if (loading || error) return <Loading error={error} retry={reload} />
+  return (
+    <section className="card">
+      <p className="mb-3 text-sm text-gray-600">Patients you asked to come back who have not booked since. Overdue ones are marked.</p>
+      {data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No follow-ups waiting.</p> : (
+        <ul>{data.map((f) => (
+          <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
+            <div><p className="font-semibold">{f.patient_name} <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.overdue ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{f.overdue ? 'Overdue' : 'Due'} {fmtDate(f.follow_up_date)}</span></p>
+              <p className="text-sm text-gray-600">{f.diagnosis}{f.treatment_plan ? ` · ${f.treatment_plan}` : ''}</p></div>
+            <button className="btn-ghost" onClick={() => onHistory({ patient_id: f.patient_id, patient_name: f.patient_name })}>History</button>
+          </li>))}</ul>
+      )}
+    </section>
+  )
+}
+
+function TimeOff() {
+  const { data, error, loading, reload } = useFetch('/doctor/time-off')
+  const [f, setF] = useState({ from: todayISO(), to: todayISO(), reason: '', cancelAffected: false })
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const add = async (e) => {
+    e.preventDefault(); setErr(''); setMsg(''); setBusy(true)
+    try {
+      const r = await post('/doctor/time-off', f)
+      setMsg(r.cancelled ? `Time off added. ${r.cancelled} appointment${r.cancelled === 1 ? '' : 's'} cancelled and the patients told.`
+        : r.affected.length ? `Time off added. ${r.affected.length} booked appointment${r.affected.length === 1 ? ' is' : 's are'} still in this period: ${r.affected.map((a) => `${a.patient_name} (${fmtDate(a.date)} ${fmtTime(a.start_time)})`).join(', ')}. Cancel or reschedule them from the Appointments tab.` : 'Time off added.')
+      reload()
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  const remove = async (id) => { setErr(''); try { await del(`/doctor/time-off/${id}`); reload() } catch (ex) { setErr(ex.message) } }
+  return (
+    <section className="card">
+      <h2 className="mb-1 font-semibold text-brand-dark">Time off</h2>
+      <p className="mb-3 text-sm text-gray-600">Patients cannot book you on these days.</p>
+      <ErrorMsg>{err}</ErrorMsg>
+      {msg && <p role="status" className="mb-3 rounded-md bg-green-50 p-3 text-sm text-green-800">{msg}</p>}
+      <form onSubmit={add} className="flex flex-wrap items-end gap-3">
+        <div><label className="label" htmlFor="tf">From</label><input id="tf" type="date" required min={todayISO()} className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: e.target.value > f.to ? e.target.value : f.to })} /></div>
+        <div><label className="label" htmlFor="tt">To</label><input id="tt" type="date" required min={f.from} className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></div>
+        <div className="min-w-48 flex-1"><label className="label" htmlFor="tr">Reason (optional)</label><input id="tr" maxLength={200} className="input" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.cancelAffected} onChange={(e) => setF({ ...f, cancelAffected: e.target.checked })} />Cancel booked appointments and tell patients</label>
+        <button className="btn" disabled={busy}>Add time off</button>
+      </form>
+      {error ? <Loading error={error} retry={reload} /> : !loading && data.length > 0 && (
+        <ul className="mt-4 divide-y divide-gray-100 text-sm">{data.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{fmtDate(t.from_date)}{t.to_date !== t.from_date ? ` – ${fmtDate(t.to_date)}` : ''}{t.reason ? ` · ${t.reason}` : ''}</span>
+            <button className="btn-ghost" onClick={() => remove(t.id)}>Remove</button></li>))}</ul>
+      )}
     </section>
   )
 }

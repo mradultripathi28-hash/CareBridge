@@ -105,7 +105,7 @@ function Claims() {
   )
 }
 
-function ChangePassword() {
+export function ChangePassword() {
   const [f, setF] = useState({ current: '', password: '' })
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -134,7 +134,7 @@ function ChangePassword() {
   )
 }
 
-function NotificationPrefs() {
+export function NotificationPrefs() {
   const { data, error, loading, reload } = useFetch('/notifications/preferences')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)

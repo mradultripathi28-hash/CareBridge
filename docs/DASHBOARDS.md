@@ -6,3 +6,11 @@
 - **Requests to the clinic** (Insurance & profile): ask for information to be corrected or the account closed. One open request per kind. Admins resolve them through `GET /api/admin/requests` and `POST /api/admin/requests/:id/resolve` (screen comes with the admin dashboard). A closure **deactivates sign-in at once and keeps medical and billing records**; declining needs a reason.
 - Already present: records, lab reports, billing and online payment, payment history, insurance policy and claims, contact and ABHA, password, notifications, privacy and data download.
 - Not included: prescription refill requests, visit feedback/ratings, family member profiles.
+
+## Doctor (`/doctor`): done
+- **Appointments:** Day or next-7-days view (`GET /api/doctor/appointments?from=&to=`, max 31 days).
+- **My patients:** the doctor's own patients with visit counts, last and next visit, name search, and history (existing audited record access). No e-mail addresses are returned.
+- **Follow-ups:** finalized visits whose follow-up date has not been booked since; overdue ones are marked.
+- **Availability & time off:** weekly hours as before, plus time-off periods. No slots are offered on those dates (applies to booking and rescheduling). On adding time off the doctor sees the booked visits in the period, or can choose to cancel them and notify the patients. Table `doctor_time_off`.
+- **Account:** notification settings and change password (doctors previously had no way to change their password while signed in).
+- Not included: e-prescription templates, a stand-alone patient messaging channel, recurring or partial-day time off.

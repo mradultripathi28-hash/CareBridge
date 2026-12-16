@@ -280,6 +280,16 @@ export async function migrate() {
       handled_at TIMESTAMPTZ
     );
     CREATE UNIQUE INDEX IF NOT EXISTS uniq_open_request ON account_requests (user_id, kind) WHERE status = 'open';
+    -- Days a doctor is away (leave, conference). No slots are offered on these dates.
+    CREATE TABLE IF NOT EXISTS doctor_time_off (
+      id SERIAL PRIMARY KEY,
+      doctor_id INT NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+      from_date DATE NOT NULL,
+      to_date DATE NOT NULL CHECK (to_date >= from_date),
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS doctor_time_off_idx ON doctor_time_off (doctor_id, from_date, to_date);
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

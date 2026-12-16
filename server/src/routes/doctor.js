@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { query, one, tx } from '../db.js'
-import { HttpError, wrap, auth, isDate, isTime, todayStr, APPT_SELECT } from '../util.js'
+import { HttpError, wrap, auth, toId, isDate, isTime, todayStr, APPT_SELECT } from '../util.js'
+import { audit, notify } from '../services.js'
 
 const r = Router()
 r.use(auth('doctor'))
@@ -13,8 +14,12 @@ r.use(wrap(async (req, _res, next) => {
 }))
 
 r.get('/appointments', wrap(async (req, res) => {
-  const { date } = req.query
+  const { date, from, to } = req.query
   if (date && !isDate(date)) throw new HttpError(400, 'Invalid date')
+  if (from || to) {   // a range, at most 31 days
+    if (!isDate(from) || !isDate(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 31) throw new HttpError(400, 'from and to must be dates, at most 31 days apart')
+    return res.json(await query(`${APPT_SELECT} WHERE a.doctor_id=$1 AND a.date BETWEEN $2 AND $3 ORDER BY a.date, a.start_time`, [req.doctorId, from, to]))
+  }
   res.json(date
     ? await query(`${APPT_SELECT} WHERE a.doctor_id=$1 AND a.date=$2 ORDER BY a.start_time`, [req.doctorId, date])
     : await query(`${APPT_SELECT} WHERE a.doctor_id=$1 AND a.date >= $2 ORDER BY a.date, a.start_time`, [req.doctorId, todayStr()]))
@@ -28,6 +33,59 @@ r.get('/stats', wrap(async (req, res) => {
            count(DISTINCT patient_id)::int AS patients
     FROM appointments WHERE doctor_id = $1`, [req.doctorId, todayStr()])
   res.json(s)
+}))
+
+// The doctor's own patients (anyone with a non-cancelled appointment), newest visit first.
+r.get('/patients', wrap(async (req, res) => {
+  const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 60)
+  res.json(await query(`SELECT u.id AS patient_id, u.name AS patient_name, u.phone AS patient_phone,
+      max(a.date) FILTER (WHERE a.status = 'completed')::text AS last_visit,
+      count(*) FILTER (WHERE a.status = 'completed')::int AS visits,
+      min(a.date) FILTER (WHERE a.status IN ('pending','confirmed','checked-in') AND a.date >= current_date)::text AS next_visit
+    FROM appointments a JOIN users u ON u.id = a.patient_id
+    WHERE a.doctor_id = $1 AND a.status <> 'cancelled' ${q ? 'AND lower(u.name) LIKE $2' : ''}
+    GROUP BY u.id, u.name, u.phone ORDER BY max(a.date) DESC, u.name LIMIT 200`, q ? [req.doctorId, `%${q}%`] : [req.doctorId]))
+}))
+
+// Finalized consultations with a follow-up date that has no appointment booked since.
+r.get('/followups', wrap(async (req, res) => {
+  res.json(await query(`SELECT c.id, c.patient_id, u.name AS patient_name, c.diagnosis, c.treatment_plan, c.follow_up_date::text AS follow_up_date, (c.follow_up_date < current_date) AS overdue
+    FROM consultations c JOIN users u ON u.id = c.patient_id
+    WHERE c.doctor_id = $1 AND c.finalized_at IS NOT NULL AND c.follow_up_date IS NOT NULL
+      AND c.follow_up_date >= current_date - 30
+      AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_id = c.doctor_id AND a.patient_id = c.patient_id AND a.status <> 'cancelled'
+                      AND a.date > (SELECT date FROM appointments WHERE id = c.appointment_id))
+    ORDER BY c.follow_up_date LIMIT 200`, [req.doctorId]))
+}))
+
+// Time off: no slots are offered on these dates. Existing appointments in the range are listed, or cancelled (and the patients told) on request.
+r.get('/time-off', wrap(async (req, res) => {
+  res.json(await query(`SELECT id, from_date::text AS from_date, to_date::text AS to_date, reason FROM doctor_time_off WHERE doctor_id=$1 AND to_date >= current_date ORDER BY from_date`, [req.doctorId]))
+}))
+r.post('/time-off', wrap(async (req, res) => {
+  const { from, to, reason, cancelAffected } = req.body ?? {}
+  if (!isDate(from) || !isDate(to) || to < from) throw new HttpError(400, 'from and to must be dates, and to cannot be before from')
+  if (from < todayStr()) throw new HttpError(400, 'Time off cannot start in the past')
+  if ((Date.parse(to) - Date.parse(from)) / 864e5 > 365) throw new HttpError(400, 'Time off can be at most one year')
+  if (await one(`SELECT 1 AS x FROM doctor_time_off WHERE doctor_id=$1 AND from_date <= $3 AND to_date >= $2`, [req.doctorId, from, to])) throw new HttpError(409, 'This overlaps time off you already set')
+  const [row] = await query(`INSERT INTO doctor_time_off (doctor_id, from_date, to_date, reason) VALUES ($1,$2,$3,$4) RETURNING id, from_date::text AS from_date, to_date::text AS to_date, reason`,
+    [req.doctorId, from, to, String(reason ?? '').trim().slice(0, 200)])
+  const affected = await query(`${APPT_SELECT} WHERE a.doctor_id=$1 AND a.date BETWEEN $2 AND $3 AND a.status IN ('pending','confirmed') ORDER BY a.date, a.start_time`, [req.doctorId, from, to])
+  let cancelled = 0
+  if (cancelAffected === true) {
+    for (const a of affected) {
+      await query(`UPDATE appointments SET status='cancelled' WHERE id=$1 AND status IN ('pending','confirmed')`, [a.id])
+      await notify(a.patient_id, 'cancel', 'Appointment cancelled', `${a.code} with ${a.doctor_name} on ${a.date} was cancelled because the doctor is away. Please book another time.`)
+      cancelled++
+    }
+  }
+  await audit(req.user.id, 'time_off_added', 'doctor', req.doctorId)
+  res.status(201).json({ ...row, affected: cancelAffected === true ? [] : affected.map((a) => ({ id: a.id, code: a.code, date: a.date, start_time: a.start_time, patient_name: a.patient_name })), cancelled })
+}))
+r.delete('/time-off/:id', wrap(async (req, res) => {
+  const gone = await query(`DELETE FROM doctor_time_off WHERE id=$1 AND doctor_id=$2 RETURNING id`, [toId(req.params.id), req.doctorId])
+  if (!gone.length) throw new HttpError(404, 'Not found')
+  res.json({ ok: true })
 }))
 
 r.get('/availability', wrap(async (req, res) => {

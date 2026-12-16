@@ -32,6 +32,7 @@ r.get('/doctors/:id', wrap(async (req, res) => {
 export async function slotsFor(doctorId, date) {
   const av = await one(`SELECT * FROM availability WHERE doctor_id = $1 AND weekday = $2`, [doctorId, weekdayOf(date)])
   if (!av) return []
+  if (await one(`SELECT 1 AS x FROM doctor_time_off WHERE doctor_id = $1 AND $2::date BETWEEN from_date AND to_date`, [doctorId, date])) return []
   const booked = new Set((await query(
     `SELECT start_time FROM appointments WHERE doctor_id = $1 AND date = $2 AND status <> 'cancelled'`,
     [doctorId, date])).map((x) => x.start_time))
