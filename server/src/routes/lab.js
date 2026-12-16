@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { query, one } from '../db.js'
-import { HttpError, wrap, auth, APPT_SELECT } from '../util.js'
+import { HttpError, wrap, auth, toId, APPT_SELECT } from '../util.js'
 import { notify, audit } from '../services.js'
 import { storage, readStored } from '../storage.js'
 
@@ -19,7 +19,7 @@ const LAB_SELECT = `
 // Doctor requests a test for one of their own appointments.
 r.post('/', auth('doctor'), wrap(async (req, res) => {
   const { appointmentId, testName, notes } = req.body ?? {}
-  const a = await one(`${APPT_SELECT} WHERE a.id = $1`, [Number(appointmentId)])
+  const a = await one(`${APPT_SELECT} WHERE a.id = $1`, [toId(appointmentId)])
   if (!a || a.doctor_user_id !== req.user.id) throw new HttpError(404, 'Appointment not found')
   if (a.status === 'cancelled') throw new HttpError(409, 'Appointment is cancelled')
   const name = String(testName ?? '').trim()

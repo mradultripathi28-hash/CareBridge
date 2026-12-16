@@ -7,6 +7,7 @@ import Home from './pages/Home.jsx'
 import Doctors from './pages/Doctors.jsx'
 import { Login, Register, ForgotPassword, ResetPassword } from './pages/AuthPages.jsx'
 import Book from './pages/Book.jsx'
+import PrivacyNotice from './pages/PrivacyNotice.jsx'
 import PatientDashboard from './pages/PatientDashboard.jsx'
 import DoctorDashboard from './pages/DoctorDashboard.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
@@ -54,7 +55,7 @@ function Layout() {
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8"><Outlet /></main>
       <footer className="border-t border-gray-200 py-5 text-center text-xs text-gray-500">
-        CareBridge — In an emergency, call 112 or your local emergency number.
+        CareBridge — In an emergency, call 112 or your local emergency number. · <Link className="underline" to="/privacy">Privacy notice</Link>
       </footer>
       <Assistant />
     </div>
@@ -72,6 +73,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/book" element={<Book />} />
+        <Route path="/privacy" element={<PrivacyNotice />} />
         <Route element={<RequireRole roles={['patient']} />}><Route path="/patient" element={<PatientDashboard />} /></Route>
         <Route element={<RequireRole roles={['patient', 'doctor']} />}><Route path="/video/:id" element={<VideoRoom />} /></Route>
         <Route element={<RequireRole roles={['doctor']} />}><Route path="/doctor" element={<DoctorDashboard />} /></Route>

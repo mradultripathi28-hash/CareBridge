@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { get, put, post, setToken } from '../api.js'
+import { get, put, post, setToken, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, inr, fmtDate } from '../ui.jsx'
 import { ClaimDetail } from './ClaimDetail.jsx'
@@ -11,6 +11,7 @@ export function InsuranceProfile() {
       <Profile />
       <Claims />
       <NotificationPrefs />
+      <PrivacyCard />
       <ChangePassword />
     </div>
   )
@@ -159,6 +160,35 @@ function NotificationPrefs() {
           {!data.hasPhone && <span className="block text-amber-700">Add a valid mobile number in your profile first.</span>}
           {data.sms && data.smsConsentAt && <span className="block text-xs text-gray-500">Consent given on {String(data.smsConsentAt).slice(0, 10)}.</span>}</span>
       </label>
+    </section>
+  )
+}
+
+function PrivacyCard() {
+  const { data, error, loading, reload } = useFetch('/privacy/consents')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (loading || error) return <Loading error={error} retry={reload} />
+  const change = async (purpose, granted) => {
+    setMsg(''); setBusy(true)
+    try { await post('/privacy/consents', { purpose, granted }); reload() } catch (e) { setMsg(e.message) } finally { setBusy(false) }
+  }
+  const sharing = data.find((c) => c.purpose === 'insurance_sharing')
+  const notice = data.find((c) => c.purpose === 'privacy_notice')
+  return (
+    <section className="card">
+      <h2 className="mb-1 font-semibold text-brand-dark">Privacy &amp; my data</h2>
+      <ErrorMsg>{msg}</ErrorMsg>
+      <p className="py-1 text-sm text-gray-600">Privacy notice: {notice.granted ? `agreed on ${String(notice.at).slice(0, 10)}` : 'not recorded yet'} · <a className="underline" href="/privacy" target="_blank" rel="noreferrer">read it</a></p>
+      {!notice.granted && <button className="btn-ghost mb-2" disabled={busy} onClick={() => change('privacy_notice', true)}>I agree to the privacy notice</button>}
+      <label className="flex items-start gap-3 py-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={sharing.granted} disabled={busy} onChange={(e) => change('insurance_sharing', e.target.checked)} />
+        <span>{sharing.label}{sharing.at && <span className="block text-xs text-gray-500">Last changed {String(sharing.at).slice(0, 10)}.</span>}</span>
+      </label>
+      <div className="mt-3 border-t border-gray-100 pt-3">
+        <button className="btn-ghost" onClick={() => download('/privacy/export', 'carebridge-my-data.json').catch((e) => setMsg(e.message))}>Download a copy of my data</button>
+        <p className="mt-1 text-xs text-gray-500">A JSON file with your profile, visits, records, bills, claims and messages. Files such as lab reports are listed by name; download them from their own tabs.</p>
+      </div>
     </section>
   )
 }

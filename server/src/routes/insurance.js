@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { query, one } from '../db.js'
-import { HttpError, wrap, auth, isDate, todayStr } from '../util.js'
+import { HttpError, wrap, auth, toId, isDate, todayStr } from '../util.js'
 import { assertNoPaymentInProgress } from '../payments/attempts.js'
 import { notify, audit } from '../services.js'
 import { storage, readStored } from '../storage.js'
@@ -46,7 +46,7 @@ r.put('/policy', auth('patient'), wrap(async (req, res) => {
 // Patient submits a claim against an unpaid invoice.
 r.post('/claims', auth('patient'), wrap(async (req, res) => {
   const inv = await one(`SELECT i.id, i.number, i.status, i.patient_id,
-      coalesce((SELECT sum(amount) FROM invoice_items WHERE invoice_id=i.id),0)::int AS total FROM invoices i WHERE i.id=$1`, [Number(req.body?.invoiceId)])
+      coalesce((SELECT sum(amount) FROM invoice_items WHERE invoice_id=i.id),0)::int AS total FROM invoices i WHERE i.id=$1`, [toId(req.body?.invoiceId)])
   if (!inv || inv.patient_id !== req.user.id) throw new HttpError(404, 'Invoice not found')
   if (inv.status !== 'unpaid') throw new HttpError(409, `Invoice is ${inv.status}`)
   await assertNoPaymentInProgress(inv.id)

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { query, one } from '../db.js'
-import { HttpError, wrap, auth, isDate, isTime, todayStr, apptCode, APPT_SELECT } from '../util.js'
+import { HttpError, wrap, auth, toId, isDate, isTime, todayStr, apptCode, APPT_SELECT } from '../util.js'
 import { slotsFor } from './public.js'
 import { randomBytes } from 'node:crypto'
 import { notify, audit } from '../services.js'
@@ -45,13 +45,13 @@ r.post('/', auth('patient', 'admin'), wrap(async (req, res) => {
   const { doctorId, date, time, reason, patientId } = req.body ?? {}
   const mode = req.body?.mode ?? 'in-person'
   if (!['in-person', 'video'].includes(mode)) throw new HttpError(400, 'mode must be in-person or video')
-  const doc = await one('SELECT id, video_enabled FROM doctors WHERE id = $1 AND active', [Number(doctorId)])
+  const doc = await one('SELECT id, video_enabled FROM doctors WHERE id = $1 AND active', [toId(doctorId)])
   if (!doc) throw new HttpError(404, 'Doctor not found')
   if (mode === 'video' && !doc.video_enabled) throw new HttpError(400, 'This doctor does not offer video consultations')
   let pid = req.user.id, status = 'pending'
   if (req.user.role === 'admin') {
-    if (!(await one(`SELECT id FROM users WHERE id = $1 AND role='patient'`, [Number(patientId)]))) throw new HttpError(400, 'Valid patientId required')
-    pid = Number(patientId); status = 'confirmed'
+    if (!(await one(`SELECT id FROM users WHERE id = $1 AND role='patient'`, [toId(patientId)]))) throw new HttpError(400, 'Valid patientId required')
+    pid = toId(patientId); status = 'confirmed'
   }
   const a = await insertAppt(pid, doc.id, date, time, reason, status, mode)
   await notify(a.patient_id, 'booking', `Appointment ${a.status}`, `${a.code}: ${a.doctor_name}, ${when(a)}.`)

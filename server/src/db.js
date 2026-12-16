@@ -252,6 +252,16 @@ export async function migrate() {
     ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS request_id TEXT;
     ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS ip TEXT;
     CREATE INDEX IF NOT EXISTS audit_request ON audit_log (request_id) WHERE request_id IS NOT NULL;
+    -- Append-only history of what each user agreed to (the newest row per purpose is the current choice).
+    CREATE TABLE IF NOT EXISTS consents (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      purpose TEXT NOT NULL,
+      version TEXT NOT NULL,
+      granted BOOLEAN NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS consents_user ON consents (user_id, purpose, id DESC);
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

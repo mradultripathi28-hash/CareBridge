@@ -48,7 +48,7 @@ export function Login() {
 export function Register() {
   const { user, register } = useAuth()
   const nav = useNavigate()
-  const [f, setF] = useState({ name: '', email: '', phone: '', password: '' })
+  const [f, setF] = useState({ name: '', email: '', phone: '', password: '', consent: false })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -69,6 +69,8 @@ export function Register() {
         <div><label className="label" htmlFor="password">Password</label>
           <input id="password" type="password" required minLength={8} autoComplete="new-password" className="input" value={f.password} onChange={set('password')} />
           <p className="mt-1 text-xs text-gray-500">At least 8 characters, with a letter and a number.</p></div>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-1" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />
+          <span>I have read the <Link className="font-semibold text-brand underline" to="/privacy" target="_blank">privacy notice</Link> and agree to CareBridge processing my personal and health data to provide care, billing and appointment services.</span></label>
         <button className="btn w-full" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
       </form>
     </Shell>

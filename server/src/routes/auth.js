@@ -5,6 +5,7 @@ import { one, query } from '../db.js'
 import { HttpError, wrap, signToken, auth } from '../util.js'
 import { rateLimit, loginGuard } from '../security.js'
 import { audit, sendResetLink } from '../services.js'
+import { PURPOSES } from '../consent.js'
 
 const r = Router()
 const guard = loginGuard()
@@ -30,6 +31,7 @@ r.post('/register', authLimit, wrap(async (req, res) => {
   const [u] = await query(
     `INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,'patient') RETURNING *`,
     [name.trim(), email.toLowerCase(), phone ?? null, hash])
+  if (req.body?.consent === true) await query(`INSERT INTO consents (user_id, purpose, version, granted) VALUES ($1,'privacy_notice',$2,true)`, [u.id, PURPOSES.privacy_notice.version])
   res.status(201).json({ token: signToken(u), user: publicUser(u) })
 }))
 

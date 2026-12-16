@@ -24,3 +24,12 @@ Hosting (Vercel/VM), database (Neon or self-hosted Postgres), Razorpay, Resend, 
 
 ## Before real patients
 Privacy notice and consent wording, retention schedule, breach procedure (see `INCIDENT_RESPONSE.md`), processor agreements, and an independent review. Use test data only in development and CI; the demo accounts are for development.
+
+## Patient self-service (consent and data export)
+- `GET/POST /api/privacy/consents`: the privacy-notice agreement (required; recorded at registration with its version) and optional insurer sharing. Every change is a new row in `consents`, so the history is kept; withdrawals are audited. The privacy notice cannot be withdrawn through the app.
+- `GET /api/privacy/export`: patient-only JSON download of the patient's own profile, appointments, consultations and prescriptions, lab tests, invoices and payments, insurance and claim history, notifications, message log and consents. It excludes password hashes and other people's data, lists files by name only, is rate-limited (`EXPORT_RATE_MAX`, default 5 per hour) and audited.
+- The privacy notice page (`/privacy`) is a **draft**. The operating clinic must have it reviewed before real use. The insurer-sharing consent is recorded but not yet enforced as a gate on claim submission.
+- Not built: account deletion or erasure, correction requests, consent for doctors' access. These are handled by contacting the clinic.
+
+## Permission regression test
+`server/test/permissions.test.js` reads every route file, requires each route to declare `auth(...)` or be on an explicit public list, then calls each protected route as anonymous and as each of the five roles. It checks 401/403 and fails on any 500 from empty input. A new route without auth makes the test fail.

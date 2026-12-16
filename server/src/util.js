@@ -56,3 +56,6 @@ export const APPT_SELECT = `
   JOIN doctors d ON d.id = a.doctor_id
   JOIN users du ON du.id = d.user_id
   JOIN departments dep ON dep.id = d.department_id`
+
+// A request-supplied id as a positive integer, or 0 (which matches no row). Stops NaN or junk reaching a query as a 500.
+export const toId = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0 }
