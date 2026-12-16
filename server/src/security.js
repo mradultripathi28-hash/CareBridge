@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto'
 import { HttpError } from './util.js'
 import { NO, viaRedis, incrWindow } from './redis.js'
+import { requestContext } from './context.js'
 
 // Security headers (a small subset of what helmet sets; the API serves JSON, not pages).
 export function securityHeaders(_req, res, next) {
@@ -23,7 +24,7 @@ export function requestLog(req, res, next) {
     const start = Date.now()
     res.on('finish', () => console.log(JSON.stringify({ id, method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode, ms: Date.now() - start })))
   }
-  next()
+  requestContext.run({ requestId: id, ip: req.ip }, next)
 }
 
 // Keys never put an IP or e-mail into Redis in clear text.

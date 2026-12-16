@@ -162,7 +162,7 @@ r.get('/audit', wrap(async (req, res) => {
   if (before) add('a.id < ?', Number(before) || 0)
   const limit = Math.min(Number(req.query.limit) || 100, 500)
   const rows = await query(`
-    SELECT a.id, a.action, a.entity, a.entity_id, a.created_at, u.id AS user_id, u.name AS user_name, u.role AS user_role
+    SELECT a.id, a.action, a.entity, a.entity_id, a.created_at, a.request_id, a.ip, u.id AS user_id, u.name AS user_name, u.role AS user_role
     FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY a.id DESC LIMIT ${limit}`, params)
   const actions = await query('SELECT DISTINCT action FROM audit_log ORDER BY action')

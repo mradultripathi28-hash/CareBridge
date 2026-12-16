@@ -75,12 +75,12 @@ export function AuditLog() {
         <>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="border-b text-left text-gray-500"><th className="py-2 pr-3">When</th><th className="pr-3">User</th><th className="pr-3">Action</th><th>Target</th></tr></thead>
+              <thead><tr className="border-b text-left text-gray-500"><th className="py-2 pr-3">When</th><th className="pr-3">User</th><th className="pr-3">Action</th><th className="pr-3">Target</th><th className="pr-3">IP</th><th>Request</th></tr></thead>
               <tbody>{data.rows.map((r) => (
                 <tr key={r.id} className="border-b border-gray-100">
                   <td className="whitespace-nowrap py-2 pr-3">{new Date(r.created_at).toLocaleString()}</td>
                   <td className="pr-3">{r.user_name ?? '—'}{r.user_role && <span className="ml-1 text-xs text-gray-500">({r.user_role})</span>}</td>
-                  <td className="pr-3 font-medium">{r.action}</td><td>{r.entity}{r.entity_id ? ` #${r.entity_id}` : ''}</td>
+                  <td className="pr-3 font-medium">{r.action}</td><td className="pr-3">{r.entity}{r.entity_id ? ` #${r.entity_id}` : ''}</td><td className="pr-3 font-mono text-xs">{r.ip ?? '—'}</td><td className="font-mono text-xs" title={r.request_id ?? ''}>{r.request_id ? r.request_id.slice(0, 8) : '—'}</td>
                 </tr>))}</tbody>
             </table>
           </div>

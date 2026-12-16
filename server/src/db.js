@@ -249,6 +249,9 @@ export async function migrate() {
       used_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS request_id TEXT;
+    ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS ip TEXT;
+    CREATE INDEX IF NOT EXISTS audit_request ON audit_log (request_id) WHERE request_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

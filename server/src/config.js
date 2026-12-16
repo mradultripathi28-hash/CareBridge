@@ -8,6 +8,8 @@ export function validateConfig(env = process.env) {
   const problems = []
   if (env.REDIS_URL && !/^rediss?:\/\//.test(env.REDIS_URL)) problems.push('REDIS_URL must start with redis:// or rediss://')
   if (env.CRON_SECRET && env.CRON_SECRET.length < 24) problems.push('CRON_SECRET must be at least 24 characters')
+  if (env.AUDIT_RETENTION_DAYS && !(Number(env.AUDIT_RETENTION_DAYS) >= 90)) problems.push('AUDIT_RETENTION_DAYS must be 90 or more (or unset to keep the audit log)')
+  if (env.AUDIT_IP && !['full', 'truncate', 'off', '0'].includes(env.AUDIT_IP.toLowerCase())) problems.push('AUDIT_IP must be full, truncate or off')
   if (env.EMAIL_PROVIDER === 'resend')
     for (const k of ['RESEND_API_KEY', 'EMAIL_FROM']) if (!env[k]) problems.push(`${k} must be set when EMAIL_PROVIDER=resend`)
   if (env.SMS_PROVIDER === 'msg91' && !env.MSG91_AUTH_KEY) problems.push('MSG91_AUTH_KEY must be set when SMS_PROVIDER=msg91')

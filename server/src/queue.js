@@ -68,6 +68,7 @@ export function createWorker({ concurrency = 5 } = {}) {
 export const SCHEDULES = [
   { id: 'reminders-hourly', name: 'reminders.sweep', every: 60 * 60 * 1000 },
   { id: 'payments-expire', name: 'payments.expire', every: 5 * 60 * 1000 },
+  { id: 'audit-purge', name: 'audit.purge', every: 24 * 60 * 60 * 1000 },
 ]
 export async function schedule() {
   for (const s of SCHEDULES) await getQueue().upsertJobScheduler(s.id, { every: s.every }, { name: s.name, data: {}, opts: DEFAULTS })
