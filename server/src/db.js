@@ -312,6 +312,22 @@ export async function migrate() {
       user_id INT REFERENCES users(id),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    -- Two-step sign-in (authenticator app). The secret is stored encrypted; recovery codes only as hashes.
+    CREATE TABLE IF NOT EXISTS user_mfa (
+      user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      secret_enc TEXT NOT NULL,
+      enabled BOOLEAN NOT NULL DEFAULT false,
+      last_step BIGINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      enabled_at TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL,
+      used_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS mfa_recovery_user ON mfa_recovery_codes (user_id, code_hash);
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

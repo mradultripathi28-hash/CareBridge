@@ -8,6 +8,7 @@ import Doctors from './pages/Doctors.jsx'
 import { Login, Register, ForgotPassword, ResetPassword } from './pages/AuthPages.jsx'
 import Book from './pages/Book.jsx'
 import PrivacyNotice from './pages/PrivacyNotice.jsx'
+import { TwoStep } from './pages/TwoStep.jsx'
 import PatientDashboard from './pages/PatientDashboard.jsx'
 import DoctorDashboard from './pages/DoctorDashboard.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
@@ -81,6 +82,7 @@ export default function App() {
         <Route element={<RequireRole roles={['admin']} />}><Route path="/admin" element={<AdminDashboard />} /></Route>
         <Route element={<RequireRole roles={['lab']} />}><Route path="/lab" element={<LabDashboard />} /></Route>
         <Route element={<RequireRole roles={['pharmacist']} />}><Route path="/pharmacy" element={<PharmacyDashboard />} /></Route>
+        <Route element={<RequireRole roles={['patient', 'doctor', 'admin', 'lab', 'pharmacist']} />}><Route path="/security" element={<div className="mx-auto max-w-xl space-y-4"><h1 className="text-2xl font-bold text-brand-dark">Security</h1><TwoStep /></div>} /></Route>
         <Route path="*" element={<p className="py-20 text-center text-gray-500">Page not found.</p>} />
       </Route>
     </Routes>

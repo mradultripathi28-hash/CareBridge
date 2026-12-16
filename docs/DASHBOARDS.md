@@ -39,3 +39,6 @@
 - **Account:** notification settings and change password (admins previously had no password change while signed in).
 - Already present: appointments and walk-in booking, billing, online payments, insurance claims/insurers/reconciliation, pharmacy, lab, reports, doctors, departments, staff, audit log with integrity check, messages, system status.
 - Not included: marking a duplicate Razorpay payment as "refunded" (flagged payments stay flagged, the refund itself is done in the Razorpay dashboard), a clinic settings screen (hours, name, fees policy), bulk actions, role-specific admin permissions (every admin can do everything).
+
+## Two-step sign-in (all roles)
+Added to every dashboard's Account tab, plus `/security`. See `MFA.md`.

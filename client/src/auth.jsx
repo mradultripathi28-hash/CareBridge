@@ -17,12 +17,17 @@ export function AuthProvider({ children }) {
   }, [logout])
 
   const finish = (r) => { setToken(r.token); setUser(r.user); return r.user }
-  const login = async (email, password) => finish(await post('/auth/login', { email, password }))
+  // Returns { mfaToken } when a second step is needed; otherwise signs in and returns the user.
+  const login = async (email, password) => {
+    const r = await post('/auth/login', { email, password })
+    return r.mfaRequired ? { mfaToken: r.mfaToken } : finish(r)
+  }
+  const loginMfa = async (mfaToken, body) => finish(await post('/auth/mfa/login', { mfaToken, ...body }))
   const register = async (form) => finish(await post('/auth/register', form))
   // Saves the patient's profile and updates the signed-in user.
   const refresh = async (profile) => { const r = await put('/auth/profile', profile); setUser(r.user); return r.user }
 
-  return <AuthCtx.Provider value={{ user, loading, login, register, logout, refresh }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ user, loading, login, loginMfa, register, logout, refresh }}>{children}</AuthCtx.Provider>
 }
 
 export const homeFor = (role) => ({ patient: '/patient', doctor: '/doctor', admin: '/admin', lab: '/lab', pharmacist: '/pharmacy' })[role] ?? '/'

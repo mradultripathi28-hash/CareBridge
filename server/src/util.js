@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken'
 import { one } from './db.js'
 import { JWT_SECRET } from './config.js'
+import { isRequiredFor } from './mfa.js'
 
 export { JWT_SECRET }
 
@@ -22,9 +23,13 @@ export function auth(...roles) {
       if (!h.startsWith('Bearer ')) throw new HttpError(401, 'Not signed in')
       let claims
       try { claims = jwt.verify(h.slice(7), JWT_SECRET) } catch { throw new HttpError(401, 'Session expired, please sign in again') }
+      if (claims.purpose) throw new HttpError(401, 'Session expired, please sign in again') // e.g. the half-finished two-step token
       const u = await one('SELECT id, role, active, floor(extract(epoch from password_changed_at))::bigint AS pca FROM users WHERE id = $1', [claims.id])
       if (!u || !u.active || (u.pca && claims.iat < Number(u.pca))) throw new HttpError(401, 'Session expired, please sign in again')
       req.user = { id: u.id, role: u.role }
+      // A role that must use two-step sign-in may not use anything but the sign-in/setup endpoints until it has set it up.
+      if (isRequiredFor(u.role) && !req.originalUrl.startsWith('/api/auth/') && !(await one('SELECT 1 AS x FROM user_mfa WHERE user_id=$1 AND enabled', [u.id])))
+        throw new HttpError(403, 'Set up two-step sign-in to continue', 'mfa_setup_required')
       if (roles.length && !roles.includes(u.role)) throw new HttpError(403, 'Not allowed')
       next()
     } catch (e) { next(e) }

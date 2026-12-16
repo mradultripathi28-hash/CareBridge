@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TwoStep } from './TwoStep.jsx'
 import { get, put, post, setToken, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, inr, fmtDate } from '../ui.jsx'
@@ -106,6 +107,10 @@ function Claims() {
 }
 
 export function ChangePassword() {
+  return <><PasswordForm /><TwoStep /></>
+}
+
+function PasswordForm() {
   const [f, setF] = useState({ current: '', password: '' })
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')

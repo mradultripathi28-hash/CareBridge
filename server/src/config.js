@@ -10,6 +10,8 @@ export function validateConfig(env = process.env) {
   if (env.CRON_SECRET && env.CRON_SECRET.length < 24) problems.push('CRON_SECRET must be at least 24 characters')
   if (env.AUDIT_RETENTION_DAYS && !(Number(env.AUDIT_RETENTION_DAYS) >= 90)) problems.push('AUDIT_RETENTION_DAYS must be 90 or more (or unset to keep the audit log)')
   if (env.AUDIT_IP && !['full', 'truncate', 'off', '0'].includes(env.AUDIT_IP.toLowerCase())) problems.push('AUDIT_IP must be full, truncate or off')
+  if (env.MFA_REQUIRED_ROLES && env.MFA_REQUIRED_ROLES.split(',').some((r) => !['patient', 'doctor', 'admin', 'lab', 'pharmacist'].includes(r.trim()))) problems.push('MFA_REQUIRED_ROLES must be a comma-separated list of: patient, doctor, admin, lab, pharmacist')
+  if (env.MFA_ENCRYPTION_KEY && env.MFA_ENCRYPTION_KEY.length < 32) problems.push('MFA_ENCRYPTION_KEY must be at least 32 characters')
   if (env.EMAIL_PROVIDER === 'resend')
     for (const k of ['RESEND_API_KEY', 'EMAIL_FROM']) if (!env[k]) problems.push(`${k} must be set when EMAIL_PROVIDER=resend`)
   if (env.SMS_PROVIDER === 'msg91' && !env.MSG91_AUTH_KEY) problems.push('MSG91_AUTH_KEY must be set when SMS_PROVIDER=msg91')

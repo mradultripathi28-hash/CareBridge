@@ -19,6 +19,11 @@ export function StaffAdmin() {
     catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   const toggle = async (u) => { setErr(''); try { await patch(`/admin/staff/${u.id}`, { active: !u.active }); reload() } catch (ex) { setErr(ex.message) } }
+  const resetMfa = async (u) => {
+    if (!window.confirm(`Remove two-step sign-in for ${u.name}? Use this only if they lost their phone and recovery codes. They will be told.`)) return
+    setErr(''); setMsg('')
+    try { await post(`/admin/users/${u.id}/mfa-reset`, {}); setMsg(`Two-step sign-in removed for ${u.name}.`) } catch (ex) { setErr(ex.message) }
+  }
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <section className="card lg:col-span-1">
@@ -45,7 +50,7 @@ export function StaffAdmin() {
                 <tr key={u.id} className="border-b border-gray-100">
                   <td className="py-2 pr-3">{u.name}</td><td className="pr-3">{u.email}</td><td className="pr-3">{ROLE_LABEL[u.role]}</td>
                   <td className="pr-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${u.active ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'}`}>{u.active ? 'active' : 'deactivated'}</span></td>
-                  <td className="text-right"><button className="btn-ghost" onClick={() => toggle(u)}>{u.active ? 'Deactivate' : 'Reactivate'}</button></td>
+                  <td className="space-x-2 text-right"><button className="btn-ghost" onClick={() => resetMfa(u)}>Reset two-step</button><button className="btn-ghost" onClick={() => toggle(u)}>{u.active ? 'Deactivate' : 'Reactivate'}</button></td>
                 </tr>))}</tbody>
             </table>
           </div>

@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import authRoutes from './routes/auth.js'
+import mfaRoutes from './routes/mfa.js'
 import publicRoutes from './routes/public.js'
 import apptRoutes from './routes/appointments.js'
 import doctorRoutes from './routes/doctor.js'
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api/admin/messages', messageRoutes)
   app.use('/api/privacy', privacyRoutes)
   app.use('/api/patient', patientRoutes)
+  app.use('/api/auth/mfa', mfaRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/lab', labRoutes)
   app.use('/api/billing', billingRoutes)

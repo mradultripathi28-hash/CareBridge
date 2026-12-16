@@ -2,10 +2,12 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { createHash } from 'node:crypto'
 import { one, query } from '../db.js'
-import { HttpError, wrap, signToken, auth } from '../util.js'
+import { HttpError, wrap, signToken, auth, JWT_SECRET } from '../util.js'
 import { rateLimit, loginGuard } from '../security.js'
 import { audit, sendResetLink } from '../services.js'
 import { PURPOSES } from '../consent.js'
+import jwt from 'jsonwebtoken'
+import { mfaInfo } from '../mfa.js'
 
 const r = Router()
 const guard = loginGuard()
@@ -18,7 +20,7 @@ const checkPassword = (p) => {
   if (s.length > 72) throw new HttpError(400, 'Password must be at most 72 characters')
   if (!/[a-zA-Z]/.test(s) || !/\d/.test(s)) throw new HttpError(400, 'Password needs at least one letter and one number')
 }
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, abha_number: u.abha_number, abha_address: u.abha_address })
+export const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, abha_number: u.abha_number, abha_address: u.abha_address })
 
 // Public registration always creates a patient; doctors/admins are created by admins.
 r.post('/register', authLimit, wrap(async (req, res) => {
@@ -46,15 +48,21 @@ r.post('/login', authLimit, wrap(async (req, res) => {
     throw new HttpError(401, 'Invalid email or password')
   }
   if (!u.active) throw new HttpError(403, 'This account has been deactivated. Contact the clinic.')
+  const mfa = await mfaInfo(u)
+  if (mfa.enabled) {
+    // Password was right; the second step finishes the sign-in. The failure counter is cleared only after that step.
+    await audit(u.id, 'login_password_ok', 'user', u.id)
+    return res.json({ mfaRequired: true, mfaToken: jwt.sign({ id: u.id, purpose: 'mfa' }, JWT_SECRET, { expiresIn: '5m' }) })
+  }
   await guard.ok(req.ip, email)
   await audit(u.id, 'login', 'user', u.id)
-  res.json({ token: signToken(u), user: publicUser(u) })
+  res.json({ token: signToken(u), user: { ...publicUser(u), mfa } })
 }))
 
 r.get('/me', auth(), wrap(async (req, res) => {
   const u = await one('SELECT * FROM users WHERE id = $1', [req.user.id])
   if (!u) throw new HttpError(401, 'Account no longer exists')
-  res.json({ user: publicUser(u) })
+  res.json({ user: { ...publicUser(u), mfa: await mfaInfo(u) } })
 }))
 
 // Patient profile. ABHA fields are format-checked and stored only; they are NOT verified with ABDM.

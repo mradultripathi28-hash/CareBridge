@@ -12,7 +12,7 @@ await seed()
 
 // ---- routes that are public ON PURPOSE (each is protected by something else or is harmless) ----
 const PUBLIC = new Set([
-  'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/forgot-password', 'POST /api/auth/reset-password', // rate-limited, same replies for unknown users
+  'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/mfa/login', 'POST /api/auth/forgot-password', 'POST /api/auth/reset-password', // rate-limited, same replies for unknown users
   'POST /api/assistant',                                                                                                  // rule-based, rate-limited, no data access
   'GET /api/departments', 'GET /api/doctors', 'GET /api/doctors/:id', 'GET /api/doctors/:id/slots',                      // public directory
   'POST /api/webhooks/razorpay', 'POST /api/webhooks/resend',                                                             // HMAC signature on the raw body

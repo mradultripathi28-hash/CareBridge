@@ -210,6 +210,20 @@ r.post('/requests/:id/resolve', wrap(async (req, res) => {
   res.json({ ok: true })
 }))
 
+// Lost phone and recovery codes: remove a person's two-step sign-in so they can set it up again. Audited; the person is told.
+r.post('/users/:id/mfa-reset', wrap(async (req, res) => {
+  const id = toId(req.params.id)
+  if (id === req.user.id) throw new HttpError(400, 'Use your own recovery codes, or ask another admin')
+  const u = await one(`SELECT id, role FROM users WHERE id=$1`, [id])
+  if (!u) throw new HttpError(404, 'User not found')
+  const had = await query('DELETE FROM user_mfa WHERE user_id=$1 RETURNING user_id', [id])
+  await query('DELETE FROM mfa_recovery_codes WHERE user_id=$1', [id])
+  if (!had.length) throw new HttpError(409, 'This person has not set up two-step sign-in')
+  await audit(req.user.id, 'mfa_reset', 'user', id)
+  await notify(id, 'security', 'Two-step sign-in was reset', 'A clinic administrator removed your two-step sign-in. If you did not ask for this, contact the clinic.')
+  res.json({ ok: true })
+}))
+
 // Integrity check of the audit hash chain. Detects edits and removals; see docs/AUDIT_CHAIN.md for what it cannot detect.
 r.get('/audit/verify', wrap(async (req, res) => {
   const result = await verifyChain()

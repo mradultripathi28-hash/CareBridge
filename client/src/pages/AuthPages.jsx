@@ -17,19 +17,43 @@ function Shell({ title, children, footer }) {
 }
 
 export function Login() {
-  const { user, login } = useAuth()
+  const { user, login, loginMfa } = useAuth()
   const nav = useNavigate()
   const from = useLocation().state?.from
   const [f, setF] = useState({ email: '', password: '' })
+  const [mfa, setMfa] = useState(null) // { token } while waiting for the second step
+  const [code, setCode] = useState('')
+  const [useRecovery, setUseRecovery] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
   if (user) return <Navigate to={homeFor(user.role)} replace />
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { const u = await login(f.email, f.password); nav(from ?? homeFor(u.role), { replace: true }) }
-    catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+    try {
+      const u = await login(f.email, f.password)
+      if (u.mfaToken) { setMfa(u.mfaToken); return }
+      nav(u.mfa?.required && !u.mfa.enabled ? '/security' : from ?? homeFor(u.role), { replace: true })
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
+  const submitCode = async (e) => {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try {
+      const u = await loginMfa(mfa, useRecovery ? { recoveryCode: code } : { code })
+      nav(from ?? homeFor(u.role), { replace: true })
+    } catch (ex) { setErr(ex.message); if (/expired/i.test(ex.message)) { setMfa(null); setCode('') } } finally { setBusy(false) }
+  }
+  if (mfa) return (
+    <Shell title="Two-step sign-in" footer={<button className="font-semibold text-brand" onClick={() => { setMfa(null); setCode(''); setErr('') }}>Back to sign in</button>}>
+      <form onSubmit={submitCode} className="space-y-4">
+        <ErrorMsg>{err}</ErrorMsg>
+        <div><label className="label" htmlFor="code">{useRecovery ? 'Recovery code' : 'Code from your authenticator app'}</label>
+          <input id="code" required autoFocus autoComplete="one-time-code" inputMode={useRecovery ? 'text' : 'numeric'} className="input" value={code} onChange={(e) => setCode(e.target.value)} /></div>
+        <button className="btn w-full" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
+        <p className="text-center text-sm"><button type="button" className="text-brand" onClick={() => { setUseRecovery(!useRecovery); setCode(''); setErr('') }}>{useRecovery ? 'Use my authenticator app' : 'Lost your phone? Use a recovery code'}</button></p>
+      </form>
+    </Shell>
+  )
   return (
     <Shell title="Sign in" footer={<>New patient? <Link className="font-semibold text-brand" to="/register">Create an account</Link></>}>
       <form onSubmit={submit} className="space-y-4">
