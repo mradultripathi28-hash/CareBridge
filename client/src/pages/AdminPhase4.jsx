@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { patch, post } from '../api.js'
+import { get, patch, post } from '../api.js'
 import { useFetch, Loading, ErrorMsg } from '../ui.jsx'
 import { LabQueue } from './AdminPhase2.jsx'
 import { Pharmacy } from './AdminPhase3.jsx'
@@ -54,6 +54,34 @@ export function StaffAdmin() {
   )
 }
 
+function ChainCheck() {
+  const [res, setRes] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const run = async () => {
+    setBusy(true); setErr('')
+    try { setRes(await get('/admin/audit/verify')) } catch (e) { setErr(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="mb-4 rounded-lg border border-gray-200 p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-ghost" disabled={busy} onClick={run}>{busy ? 'Checking…' : 'Check log integrity'}</button>
+        <span className="text-gray-500">Detects entries that were edited or removed from the middle of the log.</span>
+      </div>
+      <ErrorMsg>{err}</ErrorMsg>
+      {res && (
+        <div role="status" className="mt-2">
+          {res.ok
+            ? <p className="font-medium text-green-700">No tampering found in {res.checked} chained entries{res.unchained ? ` (${res.unchained} older entries pre-date the chain and are not covered)` : ''}.</p>
+            : <><p className="font-semibold text-red-700">Integrity problem: {res.problemCount} issue{res.problemCount === 1 ? '' : 's'} found.</p>
+                <ul className="list-disc pl-5 text-red-800">{res.problems.slice(0, 10).map((p, i) => <li key={i}>Entry #{p.seq}: {p.problem}</li>)}</ul></>}
+          {res.head && <p className="mt-1 break-all text-xs text-gray-500">Latest entry #{res.head.seq} · {res.head.hash}. Keep a copy of this outside the system to also detect removal of the newest entries.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function AuditLog() {
   const [flt, setFlt] = useState({ action: '', user: '', from: '', to: '' })
   const [before, setBefore] = useState(null)
@@ -64,6 +92,7 @@ export function AuditLog() {
     <section className="card">
       <h2 className="mb-1 font-semibold text-brand">Audit log</h2>
       <p className="mb-4 text-sm text-gray-500">Who signed in, opened clinical records, downloaded files, and changed accounts. Read-only.</p>
+      <ChainCheck />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div><label className="label" htmlFor="af">Action</label>
           <select id="af" className="input" value={flt.action} onChange={set('action')}><option value="">All</option>{(data?.actions ?? []).map((a) => <option key={a}>{a}</option>)}</select></div>

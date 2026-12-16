@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { audit, sendResetLink } from '../services.js'
 import { query, one, tx } from '../db.js'
+import { verifyChain } from '../auditchain.js'
 import { HttpError, wrap, auth, todayStr, isDate, APPT_SELECT } from '../util.js'
 
 const r = Router()
@@ -146,6 +147,13 @@ r.patch('/staff/:id', wrap(async (req, res) => {
   if (!u) throw new HttpError(404, 'Staff account not found')
   await audit(req.user.id, req.body.active ? 'staff_reactivated' : 'staff_deactivated', 'user', u.id)
   res.json(u)
+}))
+
+// Integrity check of the audit hash chain. Detects edits and removals; see docs/AUDIT_CHAIN.md for what it cannot detect.
+r.get('/audit/verify', wrap(async (req, res) => {
+  const result = await verifyChain()
+  await audit(req.user.id, 'audit_verify', 'audit_log', null)
+  res.json(result)
 }))
 
 // ---- Audit log viewer (admin only). Read-only. ----

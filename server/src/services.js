@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { query, one } from './db.js'
 import { requestContext, auditIp } from './context.js'
+import { appendAudit } from './auditchain.js'
 import { dispatch, CATEGORY } from './messaging/outbox.js'
 import { emailConfigured } from './messaging/providers.js'
 
@@ -45,8 +46,7 @@ export async function notify(userId, type, title, body = '', opts = {}) {
 
 export const audit = (userId, action, entity, entityId) => {
   const ctx = requestContext.getStore() // set per HTTP request; absent for background jobs
-  return query(`INSERT INTO audit_log (user_id,action,entity,entity_id,request_id,ip) VALUES ($1,$2,$3,$4,$5,$6)`,
-    [userId, action, entity, entityId ?? null, ctx?.requestId ?? null, auditIp(ctx?.ip)])
+  return appendAudit({ user_id: userId, action, entity, entity_id: entityId ?? null, request_id: ctx?.requestId ?? null, ip: auditIp(ctx?.ip) })
     .catch((e) => console.error('audit failed:', e.message))
 }
 

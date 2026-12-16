@@ -251,6 +251,11 @@ export async function migrate() {
     );
     ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS request_id TEXT;
     ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS ip TEXT;
+    -- Tamper-evident chain (see src/auditchain.js). Older rows keep NULLs and are reported as "unchained".
+    ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS seq BIGINT;
+    ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS prev_hash TEXT;
+    ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS hash TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS audit_seq ON audit_log (seq) WHERE seq IS NOT NULL;
     CREATE INDEX IF NOT EXISTS audit_request ON audit_log (request_id) WHERE request_id IS NOT NULL;
     -- Append-only history of what each user agreed to (the newest row per purpose is the current choice).
     CREATE TABLE IF NOT EXISTS consents (
