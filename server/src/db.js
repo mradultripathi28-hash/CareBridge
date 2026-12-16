@@ -304,6 +304,14 @@ export async function migrate() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS lab_history_req ON lab_result_history (lab_request_id);
+    -- A prescription the pharmacy will not fill (patient buys elsewhere, medicine unavailable...). Hidden from the queue, never deleted.
+    CREATE TABLE IF NOT EXISTS prescription_dismissals (
+      id SERIAL PRIMARY KEY,
+      consultation_id INT NOT NULL UNIQUE REFERENCES consultations(id),
+      reason TEXT NOT NULL,
+      user_id INT REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS notification_preferences (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       email_enabled BOOLEAN NOT NULL DEFAULT true,

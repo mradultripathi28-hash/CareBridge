@@ -22,3 +22,12 @@
 - **Correct result:** needs a reason (5-300 chars) and a real change; the earlier text **and file** are kept in `lab_result_history`, patient and doctor are notified, the change is audited, and patients/doctors see a "Corrected on" note. Lab/admin can open the history and download earlier files (audited). Text-only corrections keep the current file.
 - **Account:** notification settings and change password.
 - Not included: a test catalog with reference ranges and prices, structured numeric results with abnormal flags, sample collection/barcode tracking, rejecting a request (e.g. sample unsuitable), printing a worklist.
+
+## Pharmacist (`/pharmacy`): done
+- **Summary:** prescriptions waiting, low stock (and how many are out), dispensed today with its value, sales over 7 days (`GET /api/pharmacy/summary`).
+- **Dispense queue:** oldest first with an age badge, search by patient, doctor or medicine. The dispense form now **pre-fills inventory items matching the prescribed medicines** (name match; the pharmacist confirms or changes), warns **"Not on this prescription"** when a different medicine is chosen, and warns when the quantity exceeds stock.
+- **Not filling:** a prescription can be taken off the list with a recorded, audited reason (`prescription_dismissals`); nothing is deleted. Already-dispensed prescriptions cannot be dismissed.
+- **Dispensed:** history with items, totals, invoice status, who dispensed, searchable by patient or invoice number.
+- **Inventory:** search and a low-stock filter, in addition to the existing add/edit/stock adjustment/movement history.
+- **Account:** notification settings and change password.
+- Not included: batch numbers and **expiry dates** (stock is a single count per medicine), supplier and purchase orders, returns, drug-interaction or allergy checks, substitution rules. These matter for a real pharmacy and are the next gaps.

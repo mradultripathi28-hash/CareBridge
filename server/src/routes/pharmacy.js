@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { query, one, tx } from '../db.js'
-import { HttpError, wrap, auth, apptCode } from '../util.js'
+import { HttpError, wrap, auth, toId, apptCode } from '../util.js'
 import { notify, audit } from '../services.js'
 
 const r = Router()
@@ -73,20 +73,68 @@ r.get('/medicines/:id/movements', wrap(async (req, res) => {
     FROM stock_movements m LEFT JOIN users u ON u.id=m.user_id WHERE m.medicine_id=$1 ORDER BY m.id DESC LIMIT 100`, [Number(req.params.id)]))
 }))
 
-// Finalized prescriptions waiting to be dispensed.
-r.get('/queue', wrap(async (_req, res) => {
+r.get('/summary', wrap(async (_req, res) => {
+  const meds = await one(`SELECT count(*) FILTER (WHERE active AND stock <= reorder_level)::int AS low_stock, count(*) FILTER (WHERE active AND stock = 0)::int AS out_of_stock FROM medicines`)
+  const waiting = await one(`SELECT count(*)::int AS n FROM consultations c WHERE c.finalized_at IS NOT NULL
+      AND EXISTS (SELECT 1 FROM prescription_items p WHERE p.consultation_id=c.id)
+      AND NOT EXISTS (SELECT 1 FROM dispensations x WHERE x.consultation_id=c.id)
+      AND NOT EXISTS (SELECT 1 FROM prescription_dismissals z WHERE z.consultation_id=c.id)`)
+  const sales = await one(`SELECT count(*) FILTER (WHERE d.created_at >= date_trunc('day', now()))::int AS dispensed_today,
+      coalesce(sum(t.total) FILTER (WHERE d.created_at >= date_trunc('day', now())), 0)::int AS sales_today,
+      coalesce(sum(t.total) FILTER (WHERE d.created_at >= now() - interval '7 days'), 0)::int AS sales_7d
+    FROM dispensations d LEFT JOIN LATERAL (SELECT sum(amount)::int AS total FROM invoice_items WHERE invoice_id = d.invoice_id) t ON true`)
+  res.json({ waiting: waiting.n, ...meds, ...sales })
+}))
+
+// Finalized prescriptions waiting to be dispensed, oldest first. `q` searches patient, doctor or medicine.
+r.get('/queue', wrap(async (req, res) => {
+  const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 60)
   const cons = await query(`
-    SELECT c.id, c.appointment_id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, pu.name AS patient_name, du.name AS doctor_name
+    SELECT c.id, c.appointment_id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, pu.name AS patient_name, du.name AS doctor_name,
+           floor(extract(epoch from (now() - c.finalized_at)) / 3600)::int AS age_hours
     FROM consultations c JOIN appointments a ON a.id=c.appointment_id
     JOIN users pu ON pu.id=c.patient_id JOIN doctors d ON d.id=c.doctor_id JOIN users du ON du.id=d.user_id
     WHERE c.finalized_at IS NOT NULL
       AND EXISTS (SELECT 1 FROM prescription_items p WHERE p.consultation_id=c.id)
       AND NOT EXISTS (SELECT 1 FROM dispensations x WHERE x.consultation_id=c.id)
-    ORDER BY c.id`)
+      AND NOT EXISTS (SELECT 1 FROM prescription_dismissals z WHERE z.consultation_id=c.id)
+      ${q ? `AND (lower(pu.name) LIKE $1 OR lower(du.name) LIKE $1 OR EXISTS (SELECT 1 FROM prescription_items p WHERE p.consultation_id=c.id AND lower(p.medicine) LIKE $1))` : ''}
+    ORDER BY c.finalized_at, c.id`, q ? [`%${q}%`] : [])
   if (!cons.length) return res.json([])
   const ids = cons.map((c) => Number(c.id)).join(',')
-  const items = await query(`SELECT consultation_id, medicine, dosage, frequency, duration FROM prescription_items WHERE consultation_id IN (${ids}) ORDER BY id`)
+  const items = await query(`SELECT consultation_id, medicine, dosage, frequency, duration, instructions FROM prescription_items WHERE consultation_id IN (${ids}) ORDER BY id`)
   res.json(cons.map((c) => ({ ...c, items: items.filter((i) => i.consultation_id === c.id) })))
+}))
+
+// The pharmacy will not fill this prescription. It leaves the queue with a recorded reason; nothing is deleted.
+r.post('/queue/:consultationId/dismiss', wrap(async (req, res) => {
+  const reason = String(req.body?.reason ?? '').trim()
+  if (reason.length < 3 || reason.length > 200) throw new HttpError(400, 'Please give a reason (3-200 characters)')
+  const id = toId(req.params.consultationId)
+  const c = await one(`SELECT c.id FROM consultations c WHERE c.id=$1 AND c.finalized_at IS NOT NULL`, [id])
+  if (!c) throw new HttpError(404, 'Prescription not found')
+  if (await one('SELECT 1 AS x FROM dispensations WHERE consultation_id=$1', [id])) throw new HttpError(409, 'This prescription has already been dispensed')
+  try { await query('INSERT INTO prescription_dismissals (consultation_id, reason, user_id) VALUES ($1,$2,$3)', [id, reason, req.user.id]) }
+  catch (e) { if (/duplicate key/i.test(e.message)) throw new HttpError(409, 'Already dismissed'); throw e }
+  await audit(req.user.id, 'prescription_dismissed', 'consultation', id)
+  res.json({ ok: true })
+}))
+
+// What has been dispensed, newest first.
+r.get('/dispensed', wrap(async (req, res) => {
+  const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 60)
+  const rows = await query(`
+    SELECT d.id, d.consultation_id, to_char(d.created_at,'YYYY-MM-DD HH24:MI') AS at, pu.name AS patient_name, du.name AS doctor_name, bu.name AS dispensed_by,
+           i.number AS invoice_number, i.status AS invoice_status, t.total
+    FROM dispensations d JOIN consultations c ON c.id=d.consultation_id JOIN users pu ON pu.id=c.patient_id
+    JOIN doctors dr ON dr.id=c.doctor_id JOIN users du ON du.id=dr.user_id LEFT JOIN users bu ON bu.id=d.dispensed_by
+    LEFT JOIN invoices i ON i.id=d.invoice_id
+    LEFT JOIN LATERAL (SELECT sum(amount)::int AS total FROM invoice_items WHERE invoice_id=d.invoice_id) t ON true
+    ${q ? `WHERE lower(pu.name) LIKE $1 OR lower(i.number) LIKE $1` : ''}
+    ORDER BY d.id DESC LIMIT 100`, q ? [`%${q}%`] : [])
+  if (!rows.length) return res.json([])
+  const items = await query(`SELECT di.dispensation_id, m.name, di.quantity, di.unit_price FROM dispensation_items di JOIN medicines m ON m.id=di.medicine_id WHERE di.dispensation_id IN (${rows.map((x) => Number(x.id)).join(',')}) ORDER BY di.id`)
+  res.json(rows.map((x) => ({ ...x, items: items.filter((i) => i.dispensation_id === x.id) })))
 }))
 
 // Dispense: decrement stock atomically, record the sale, create the pharmacy invoice. All-or-nothing.
