@@ -48,6 +48,13 @@ services:
     build: ./server
     command: ["node", "src/worker.js"]
     restart: unless-stopped
+    # The image checks the API port, which a worker does not serve; check that the process is alive instead.
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f \"src/worker.js\" > /dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
