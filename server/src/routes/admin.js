@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { audit, notify, sendResetLink } from '../services.js'
 import { query, one, tx } from '../db.js'
 import { verifyChain } from '../auditchain.js'
-import { HttpError, wrap, auth, todayStr, isDate, APPT_SELECT } from '../util.js'
+import { HttpError, wrap, auth, toId, todayStr, isDate, APPT_SELECT } from '../util.js'
 
 const r = Router()
 r.use(auth('admin'))
@@ -31,6 +31,28 @@ r.get('/stats', wrap(async (_req, res) => {
   res.json(s)
 }))
 
+// Everything that is waiting for someone at the clinic, in one call (the dashboard overview and the tab badges).
+r.get('/attention', wrap(async (_req, res) => {
+  const s = await one(`SELECT
+      (SELECT count(*) FROM account_requests WHERE status='open')::int AS requests,
+      (SELECT count(*) FROM appointments WHERE status='pending' AND date >= current_date)::int AS appointments_pending,
+      (SELECT count(*) FROM insurance_claims WHERE status='submitted')::int AS claims_waiting,
+      (SELECT count(*) FROM lab_requests WHERE status='requested')::int AS lab_waiting,
+      (SELECT count(*) FROM lab_requests WHERE status='requested' AND created_at < now() - interval '24 hours')::int AS lab_overdue,
+      (SELECT count(*) FROM consultations c WHERE c.finalized_at IS NOT NULL
+         AND EXISTS (SELECT 1 FROM prescription_items p WHERE p.consultation_id=c.id)
+         AND NOT EXISTS (SELECT 1 FROM dispensations x WHERE x.consultation_id=c.id)
+         AND NOT EXISTS (SELECT 1 FROM prescription_dismissals z WHERE z.consultation_id=c.id))::int AS prescriptions_waiting,
+      (SELECT count(*) FROM medicines WHERE active AND stock <= reorder_level)::int AS low_stock,
+      (SELECT count(*) FROM invoices WHERE status='unpaid')::int AS unpaid_invoices,
+      (SELECT coalesce(sum(greatest(t.total - coalesce(c.approved,0),0)),0)
+         FROM invoices i
+         JOIN LATERAL (SELECT coalesce(sum(amount),0)::int AS total FROM invoice_items WHERE invoice_id=i.id) t ON true
+         LEFT JOIN LATERAL (SELECT approved_amount AS approved FROM insurance_claims WHERE invoice_id=i.id AND status='approved' ORDER BY id DESC LIMIT 1) c ON true
+         WHERE i.status='unpaid')::int AS unpaid_amount`)
+  res.json(s)
+}))
+
 r.get('/appointments', wrap(async (req, res) => {
   const { date, status } = req.query
   const where = [], p = []
@@ -41,8 +63,23 @@ r.get('/appointments', wrap(async (req, res) => {
 
 r.get('/patients', wrap(async (req, res) => {
   const q = `%${String(req.query.q ?? '').toLowerCase()}%`
-  res.json(await query(`SELECT id,name,email,phone,to_char(created_at,'YYYY-MM-DD') AS joined FROM users
-    WHERE role='patient' AND (lower(name) LIKE $1 OR lower(email) LIKE $1) ORDER BY created_at DESC LIMIT 200`, [q]))
+  const st = req.query.status
+  if (st && !['active', 'inactive'].includes(String(st))) throw new HttpError(400, 'status must be active or inactive')
+  res.json(await query(`SELECT u.id, u.name, u.email, u.phone, u.active, to_char(u.created_at,'YYYY-MM-DD') AS joined,
+      (SELECT count(*) FROM appointments a WHERE a.patient_id=u.id AND a.status='completed')::int AS visits,
+      (SELECT to_char(max(a.date),'YYYY-MM-DD') FROM appointments a WHERE a.patient_id=u.id AND a.status='completed') AS last_visit,
+      (SELECT coalesce(sum(ii.amount),0) FROM invoices i JOIN invoice_items ii ON ii.invoice_id=i.id WHERE i.patient_id=u.id AND i.status='unpaid')::int AS unpaid
+    FROM users u WHERE u.role='patient' AND (lower(u.name) LIKE $1 OR lower(u.email) LIKE $1)
+      ${st === 'active' ? 'AND u.active' : st === 'inactive' ? 'AND NOT u.active' : ''} ORDER BY u.created_at DESC LIMIT 200`, [q]))
+}))
+
+// Deactivate / reactivate a patient account (sign-in only; records are never touched). Takes effect on the next request.
+r.patch('/patients/:id', wrap(async (req, res) => {
+  if (typeof req.body?.active !== 'boolean') throw new HttpError(400, 'active must be true or false')
+  const u = await one(`UPDATE users SET active=$1 WHERE id=$2 AND role='patient' RETURNING id,name,email,active`, [req.body.active, toId(req.params.id)])
+  if (!u) throw new HttpError(404, 'Patient not found')
+  await audit(req.user.id, req.body.active ? 'patient_reactivated' : 'patient_deactivated', 'user', u.id)
+  res.json(u)
 }))
 
 // Departments

@@ -7,15 +7,21 @@ import { SystemStatus } from './AdminSystem.jsx'
 import { MessagesAdmin } from './AdminMessages.jsx'
 import { Pharmacy, ClaimsAdmin } from './AdminPhase3.jsx'
 import { StaffAdmin, AuditLog } from './AdminPhase4.jsx'
+import { RequestsAdmin } from './AdminRequests.jsx'
+import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 
-const TABS = [['overview', 'Overview'], ['appointments', 'Appointments'], ['billing', 'Billing'], ['payments', 'Online payments'], ['claims', 'Insurance claims'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['reports', 'Reports'], ['doctors', 'Doctors'], ['departments', 'Departments'], ['patients', 'Patients'], ['staff', 'Staff'], ['audit', 'Audit log'], ['messages', 'Messages'], ['system', 'System']]
+const TABS = [['overview', 'Overview'], ['appointments', 'Appointments'], ['billing', 'Billing'], ['payments', 'Online payments'], ['claims', 'Insurance claims'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['reports', 'Reports'], ['doctors', 'Doctors'], ['departments', 'Departments'], ['patients', 'Patients'], ['requests', 'Requests'], ['staff', 'Staff'], ['audit', 'Audit log'], ['messages', 'Messages'], ['system', 'System'], ['account', 'Account']]
+// Which tab each waiting-count belongs to, so the tab label can show it.
+const BADGE = { appointments: 'appointments_pending', claims: 'claims_waiting', pharmacy: 'prescriptions_waiting', lab: 'lab_waiting', requests: 'requests' }
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState('overview')
+  const att = useFetch('/admin/attention')
+  const tabs = TABS.map(([k, l]) => [k, BADGE[k] && att.data?.[BADGE[k]] ? `${l} (${att.data[BADGE[k]]})` : l])
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-brand-dark">Admin dashboard</h1>
-      <Tabs value={tab} onChange={setTab} tabs={TABS} />
+      <Tabs value={tab} onChange={setTab} tabs={tabs} label="Admin sections" />
       {tab === 'billing' && <BillingAdmin />}
       {tab === 'payments' && <Transactions admin />}
       {tab === 'messages' && <MessagesAdmin />}
@@ -24,7 +30,9 @@ export default function AdminDashboard() {
       {tab === 'pharmacy' && <Pharmacy />}
       {tab === 'lab' && <LabQueue />}
       {tab === 'reports' && <Reports />}
-      {tab === 'overview' && <Overview />}
+      {tab === 'overview' && <Overview go={setTab} att={att.data} />}
+      {tab === 'requests' && <RequestsAdmin onChange={att.reload} />}
+      {tab === 'account' && <><NotificationPrefs /><ChangePassword /></>}
       {tab === 'appointments' && <Appointments />}
       {tab === 'doctors' && <Doctors />}
       {tab === 'departments' && <Departments />}
@@ -35,13 +43,30 @@ export default function AdminDashboard() {
   )
 }
 
-function Overview() {
+function Overview({ go, att }) {
   const { data: s, error, loading, reload } = useFetch('/admin/stats')
   if (loading || error) return <Loading error={error} retry={reload} />
   const max = Math.max(1, ...s.by_department.map((d) => d.count))
   const tmax = Math.max(1, ...s.trend.map((d) => d.count))
+  const items = att ? [
+    ['requests', att.requests, 'patient requests to answer'],
+    ['appointments', att.appointments_pending, 'appointments awaiting confirmation'],
+    ['claims', att.claims_waiting, 'insurance claims awaiting a decision'],
+    ['lab', att.lab_waiting, `lab requests waiting${att.lab_overdue ? ` (${att.lab_overdue} overdue)` : ''}`],
+    ['pharmacy', att.prescriptions_waiting, 'prescriptions to dispense'],
+    ['pharmacy', att.low_stock, 'medicines at or below reorder level'],
+    ['billing', att.unpaid_invoices, `unpaid invoices (${inr(att.unpaid_amount)} due from patients)`],
+  ].filter(([, n]) => n > 0) : []
   return (
     <div className="space-y-6">
+      <section className="card" aria-label="Needs attention">
+        <h2 className="mb-2 font-semibold text-brand">Needs attention</h2>
+        {!att ? <p className="text-sm text-gray-500">Loading…</p> : items.length === 0 ? <p className="text-sm text-green-700">Nothing is waiting. 🎉</p> : (
+          <ul className="grid gap-2 sm:grid-cols-2">{items.map(([tab, n, text]) => (
+            <li key={text}><button className="flex w-full items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => go(tab)}>
+              <span className="min-w-8 rounded-full bg-brand-soft px-2 py-0.5 text-center font-bold text-brand-dark">{n}</span><span>{text}</span></button></li>))}</ul>
+        )}
+      </section>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Stat label="Registered patients" value={s.patients} />
         <Stat label="Active doctors" value={s.doctors} />
@@ -276,15 +301,34 @@ function Departments() {
 
 function Patients() {
   const [q, setQ] = useState('')
-  const { data, error, loading, reload } = useFetch(`/admin/patients?q=${encodeURIComponent(q)}`)
+  const [status, setStatus] = useState('')
+  const { data, error, loading, reload } = useFetch(`/admin/patients?q=${encodeURIComponent(q)}${status ? `&status=${status}` : ''}`)
+  const [err, setErr] = useState('')
+  const toggle = async (p) => {
+    if (p.active && !window.confirm(`Block ${p.name} from signing in? Their records are kept.`)) return
+    setErr('')
+    try { await patch(`/admin/patients/${p.id}`, { active: !p.active }); reload() } catch (e) { setErr(e.message) }
+  }
   return (
     <section className="card">
-      <div className="mb-4 max-w-sm"><label className="label" htmlFor="pq">Search patients</label><input id="pq" className="input" placeholder="Name or email" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="max-w-sm flex-1"><label className="label" htmlFor="pq">Search patients</label><input id="pq" className="input" placeholder="Name or email" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div><label className="label" htmlFor="pst">Accounts</label>
+          <select id="pst" className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="active">Active</option><option value="inactive">Blocked / closed</option></select></div>
+      </div>
+      <ErrorMsg>{err}</ErrorMsg>
       {error ? <Loading error={error} retry={reload} /> : loading && !data ? <Loading /> : data.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No patients found.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="border-b text-left text-gray-500"><th className="py-2 pr-3">Name</th><th className="pr-3">Email</th><th className="pr-3">Phone</th><th>Joined</th></tr></thead>
-            <tbody>{data.map((p) => <tr key={p.id} className="border-b border-gray-100"><td className="py-2 pr-3">{p.name}</td><td className="pr-3">{p.email}</td><td className="pr-3">{p.phone ?? '—'}</td><td>{p.joined}</td></tr>)}</tbody>
+            <thead><tr className="border-b text-left text-gray-500"><th className="py-2 pr-3">Name</th><th className="pr-3">Email</th><th className="pr-3">Phone</th><th className="pr-3">Joined</th><th className="pr-3">Visits</th><th className="pr-3">Unpaid</th><th /></tr></thead>
+            <tbody>{data.map((p) => (
+              <tr key={p.id} className={`border-b border-gray-100 ${p.active ? '' : 'text-gray-400'}`}>
+                <td className="py-2 pr-3">{p.name}{!p.active && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">Blocked</span>}</td>
+                <td className="pr-3">{p.email}</td><td className="pr-3">{p.phone ?? '—'}</td><td className="pr-3">{p.joined}</td>
+                <td className="pr-3">{p.visits}{p.last_visit ? <span className="text-xs text-gray-500"> · last {p.last_visit}</span> : ''}</td>
+                <td className="pr-3">{p.unpaid ? inr(p.unpaid) : '—'}</td>
+                <td className="text-right"><button className={p.active ? 'btn-danger' : 'btn-ghost'} onClick={() => toggle(p)}>{p.active ? 'Block sign-in' : 'Reactivate'}</button></td>
+              </tr>))}</tbody>
           </table>
         </div>
       )}

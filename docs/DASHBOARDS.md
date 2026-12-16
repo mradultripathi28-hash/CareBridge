@@ -31,3 +31,11 @@
 - **Inventory:** search and a low-stock filter, in addition to the existing add/edit/stock adjustment/movement history.
 - **Account:** notification settings and change password.
 - Not included: batch numbers and **expiry dates** (stock is a single count per medicine), supplier and purchase orders, returns, drug-interaction or allergy checks, substitution rules. These matter for a real pharmacy and are the next gaps.
+
+## Admin (`/admin`): done
+- **Needs attention** (Overview): one list of what is waiting, each item opens its tab: patient requests, appointments awaiting confirmation, insurance claims awaiting a decision, lab requests waiting (and overdue), prescriptions to dispense, medicines at reorder level, unpaid invoices and the amount due from patients (`GET /api/admin/attention`). Tabs show the waiting count, e.g. *Requests (2)*.
+- **Requests** (new tab): the screen for patient correction and account-closure requests. Closing deactivates sign-in at once and keeps records; declining needs a note to the patient.
+- **Patients:** visits, last visit and unpaid balance per patient, an Active / Blocked filter, and **Block sign-in / Reactivate** for patient accounts (previously only staff accounts could be deactivated). Blocking is audited and never touches records. `PATCH /api/admin/patients/:id`.
+- **Account:** notification settings and change password (admins previously had no password change while signed in).
+- Already present: appointments and walk-in booking, billing, online payments, insurance claims/insurers/reconciliation, pharmacy, lab, reports, doctors, departments, staff, audit log with integrity check, messages, system status.
+- Not included: marking a duplicate Razorpay payment as "refunded" (flagged payments stay flagged, the refund itself is done in the Razorpay dashboard), a clinic settings screen (hours, name, fees policy), bulk actions, role-specific admin permissions (every admin can do everything).
