@@ -24,7 +24,7 @@ Written by the developers from the repository state at the commit that adds this
 | 6 Assistant | Rule-based navigation with deep links; emergency and no-advice rules first | No LLM, by decision |
 | 7 Redis / BullMQ | Built, with in-process fallback when Redis is down | Verified in CI against Redis 7, not on your hosting |
 | 8 Audit | Request id, IP (configurable), retention, hash chain, admin integrity check | Detection only, not immutability |
-| 9 Security / compliance | Self-review, incident plan, data-protection notes, consent history, data export, draft privacy notice | **No legal review**; insurer-sharing consent is recorded but not enforced |
+| 9 Security / compliance | Self-review, incident plan, data-protection notes, consent history, data export, draft privacy notice | **No legal review** |
 | 10 Testing | 103 checks + CI | No load test, no penetration test, no automated accessibility audit |
 
 ## Blockers before real patients
@@ -36,7 +36,7 @@ Written by the developers from the repository state at the commit that adds this
 6. **Operations:** error monitoring and alerting, a named owner for incidents (`INCIDENT_RESPONSE.md`), secrets set only in the host's settings, `JWT_SECRET` and `CRON_SECRET` generated, demo accounts removed.
 
 ## Strongly recommended
-- Enforce insurer-sharing consent when a claim is submitted; add account closure/erasure and correction request handling.
+- Add account closure/erasure and correction request handling.
 - MFA for admin and doctor accounts; move the token to an httpOnly cookie with CSRF protection.
 - Focus traps in pop-up forms, a colour-contrast check and a screen-reader pass.
 - A load test at the expected number of users; the audit lock serializes writes.

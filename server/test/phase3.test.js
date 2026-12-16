@@ -141,6 +141,7 @@ try {
   assert.equal((await call('PUT', '/insurance/policy', { provider: 'Acme Health', policy_number: 'POL-12345', member_id: 'M1', valid_until: '2099-01-01' }, p1)).status, 200)
   assert.equal((await call('POST', '/insurance/claims', { invoiceId: consultInv.id }, p2)).status, 404)    // not their invoice
   assert.equal((await call('POST', '/insurance/claims', { invoiceId: consultInv.id, claimedAmount: 901 }, p1)).status, 400)
+  await call('POST', '/privacy/consents', { purpose: 'insurance_sharing', granted: true }, p1)
   const claim = await call('POST', '/insurance/claims', { invoiceId: consultInv.id }, p1)
   assert.equal(claim.status, 201); assert.equal(claim.body.claimed_amount, 900)
   assert.equal((await call('POST', '/insurance/claims', { invoiceId: consultInv.id }, p1)).status, 409)

@@ -1,4 +1,5 @@
-import { query } from './db.js'
+import { query, one } from './db.js'
+import { HttpError } from './util.js'
 
 // What patients can agree to. Changing the text of a purpose means bumping its version, which asks for consent again.
 export const PURPOSES = {
@@ -13,4 +14,10 @@ export async function currentConsents(userId) {
     const row = rows.find((x) => x.purpose === purpose)
     return { purpose, label: def.label, required: def.required, currentVersion: def.version, version: row?.version ?? null, granted: Boolean(row?.granted), at: row?.created_at ?? null, outdated: Boolean(row?.granted && row.version !== def.version) }
   })
+}
+
+// Throws unless the user's newest answer for this purpose is "granted" for the current wording.
+export async function requireConsent(userId, purpose, message) {
+  const row = await one('SELECT version, granted FROM consents WHERE user_id=$1 AND purpose=$2 ORDER BY id DESC LIMIT 1', [userId, purpose])
+  if (!row?.granted || row.version !== PURPOSES[purpose].version) throw new HttpError(403, message, 'consent_required')
 }

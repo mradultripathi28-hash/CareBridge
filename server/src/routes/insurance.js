@@ -5,6 +5,9 @@ import { assertNoPaymentInProgress } from '../payments/attempts.js'
 import { notify, audit } from '../services.js'
 import { storage, readStored } from '../storage.js'
 import { ADAPTERS, adapterFor } from '../insurance/adapters.js'
+import { requireConsent } from '../consent.js'
+
+const SHARING_MSG = 'To send a claim we need your agreement to share your claim details and documents with your insurer.'
 
 const r = Router()
 const event = (claimId, ev, actor, amount = null, detail = '') =>
@@ -55,6 +58,7 @@ r.post('/claims', auth('patient'), wrap(async (req, res) => {
   if (pol.valid_until < todayStr()) throw new HttpError(400, 'Your insurance policy has expired')
   const amount = req.body?.claimedAmount === undefined ? inv.total : Number(req.body.claimedAmount)
   if (!Number.isInteger(amount) || amount <= 0 || amount > inv.total) throw new HttpError(400, `Claim amount must be between 1 and ${inv.total}`)
+  await requireConsent(req.user.id, 'insurance_sharing', SHARING_MSG)
   try {
     const [c] = await query(`INSERT INTO insurance_claims (invoice_id,policy_id,claimed_amount) VALUES ($1,$2,$3) RETURNING id`, [inv.id, pol.id, amount])
     const prov = pol.provider_id ? await one('SELECT adapter FROM insurance_providers WHERE id=$1', [pol.provider_id]) : null
@@ -164,6 +168,7 @@ r.get('/claims/:id/documents', auth('patient', 'admin'), wrap(async (req, res) =
 r.post('/claims/:id/documents', auth('patient'), wrap(async (req, res) => {
   const c = await loadClaim(req)
   if (c.status !== 'submitted') throw new HttpError(409, 'Documents can only be added while the claim is under review')
+  await requireConsent(req.user.id, 'insurance_sharing', SHARING_MSG)
   const f = req.body?.file ?? {}
   if (!DOC_TYPES[f.type]) throw new HttpError(400, 'Only PDF, PNG or JPEG files are allowed')
   const b64 = String(f.data ?? '')

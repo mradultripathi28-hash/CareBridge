@@ -57,6 +57,8 @@ try {
 
   // ---- timeline ----
   const inv1 = await invoice(p1, id1, 500)
+  assert.equal((await call('POST', '/insurance/claims', { invoiceId: inv1 }, p1)).body?.code, 'consent_required')
+  await call('POST', '/privacy/consents', { purpose: 'insurance_sharing', granted: true }, p1)
   const cl = await call('POST', '/insurance/claims', { invoiceId: inv1 }, p1)
   assert.equal(cl.status, 201)
   const cid = cl.body.id
@@ -128,6 +130,7 @@ try {
 
   // ---- manual fallback with a free-text insurer, rejection, legacy backfill ----
   assert.equal((await call('PUT', '/insurance/policy', { provider: 'Local Mutual', policy_number: 'LM-2002', valid_until: future }, p2)).body.provider_id, null)
+  await call('POST', '/privacy/consents', { purpose: 'insurance_sharing', granted: true }, p2)
   const inv3 = await invoice(p2, id2, 400)
   const c3 = (await call('POST', '/insurance/claims', { invoiceId: inv3 }, p2)).body
   await call('POST', `/insurance/claims/${c3.id}/decide`, { decision: 'reject', note: 'Not covered' }, admin)
@@ -142,5 +145,22 @@ try {
   assert.deepEqual(ev.map((e) => e.event), ['submitted', 'approved'])                          // reconstructed once, not duplicated
   t('free-text insurers still work, rejections keep their reason, and older claims get a timeline without duplicates')
 
+  // ---- consent is enforced, and withdrawing it stops further sharing ----
+  const kinv4 = await invoice(p1, id1, 300)
+  const kc4 = (await call('POST', '/insurance/claims', { invoiceId: kinv4 }, p1)).body
+  await call('POST', '/privacy/consents', { purpose: 'insurance_sharing', granted: false }, p1)
+  const blockedDoc = await call('POST', `/insurance/claims/${kc4.id}/documents`, { file: pdf }, p1)
+  assert.equal(blockedDoc.status, 403); assert.equal(blockedDoc.body.code, 'consent_required')
+  await call('POST', `/insurance/claims/${kc4.id}/decide`, { decision: 'reject' }, admin)
+  const kinv5 = await invoice(p1, id1, 300)
+  assert.equal((await call('POST', '/insurance/claims', { invoiceId: kinv5 }, p1)).status, 403)
+  assert.equal((await query('SELECT count(*)::int AS n FROM insurance_claims WHERE invoice_id=$1', [kinv5]))[0].n, 0)
+  await call('POST', '/privacy/consents', { purpose: 'insurance_sharing', granted: true }, p1)
+  assert.equal((await call('POST', '/insurance/claims', { invoiceId: kinv5 }, p1)).status, 201)
+  // a consent given for older wording no longer counts
+  await query(`UPDATE consents SET version='0' WHERE user_id=(SELECT id FROM users WHERE email='patient@carebridge.test') AND purpose='insurance_sharing'`)
+  const kinv6 = await invoice(p1, id1, 300)
+  assert.equal((await call('POST', '/insurance/claims', { invoiceId: kinv6 }, p1)).status, 403)
+  t('claims and claim documents need current insurer-sharing consent; withdrawing it blocks new sharing; outdated wording counts as no consent')
   console.log(`\n${passed} checks passed`)
 } catch (e) { console.error('FAILED:', e); process.exitCode = 1 } finally { server.close(); process.exit(process.exitCode ?? 0) }

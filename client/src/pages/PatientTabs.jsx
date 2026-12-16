@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { download, post } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { payOnline } from '../checkout.js'
-import { useFetch, Loading, ErrorMsg, fmtDate, inr } from '../ui.jsx'
+import { useFetch, Loading, ErrorMsg, Modal, fmtDate, inr } from '../ui.jsx'
 import { printPrescription, printReceipt } from '../print.js'
 
 export function Records() {
@@ -88,13 +88,28 @@ export function Billing() {
       reload()
     } catch (e) { setMsg(e.message); reload() } finally { setBusy(null) }
   }
-  const claim = async (inv) => {
+  const [ask, setAsk] = useState(null) // invoice waiting for the patient's insurer-sharing agreement
+  const claim = async (inv, agreed = false) => {
     setMsg(''); setBusy(inv.id)
-    try { await post('/insurance/claims', { invoiceId: inv.id }); reload() } catch (e) { setMsg(e.message) } finally { setBusy(null) }
+    try {
+      if (agreed) await post('/privacy/consents', { purpose: 'insurance_sharing', granted: true })
+      await post('/insurance/claims', { invoiceId: inv.id }); setAsk(null); reload()
+    } catch (e) {
+      if (e.code === 'consent_required') setAsk(inv); else setMsg(e.message)
+    } finally { setBusy(null) }
   }
   return (
     <div className="space-y-4">
       <ErrorMsg>{msg}</ErrorMsg>
+      {ask && (
+        <Modal title="Share claim details with your insurer?" onClose={() => setAsk(null)}>
+          <p className="text-sm text-gray-700">To send a claim for invoice {ask.number}, CareBridge needs your agreement to share your claim details and supporting documents with your insurer. You can withdraw this later under Insurance &amp; profile; that stops new claims and uploads but does not recall what was already sent.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button className="btn-ghost" onClick={() => setAsk(null)}>Not now</button>
+            <button className="btn" disabled={busy === ask.id} onClick={() => claim(ask, true)}>I agree, submit claim</button>
+          </div>
+        </Modal>
+      )}
       {note && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{note}</p>}
       {data.map((inv) => (
         <article key={inv.id} className="card">

@@ -6,7 +6,7 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
 
 export class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status }
+  constructor(status, message, code) { super(message); this.status = status; this.code = code }
 }
 
 let onUnauthorized = () => {}
@@ -30,7 +30,7 @@ export async function api(method, path, body, extraHeaders) {
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorized()
-    throw new ApiError(res.status, data?.error ?? 'Request failed')
+    throw new ApiError(res.status, data?.error ?? 'Request failed', data?.code)
   }
   return data
 }

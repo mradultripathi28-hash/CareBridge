@@ -18,3 +18,6 @@
 - Automatic claim submission or status polling with any insurer; cashless pre-authorization; e-mail/SMS to insurers.
 - "More information needed" claim state; claim appeals; bulk reconciliation import from insurer statements.
 - Document virus scanning.
+
+## Consent (enforced)
+Submitting a claim, and adding a document to a claim, require the patient's **current** "share claim details with my insurer" consent (`insurance_sharing`, see `DATA_PROTECTION.md`). Without it the API answers 403 with `code: consent_required`, and the Billing screen asks the patient to agree and then submits. Consent given for older wording does not count. Withdrawing consent blocks new claims and uploads; it does not recall data already submitted or delete existing claims. Clinic staff who review an existing claim are not blocked by a later withdrawal.
