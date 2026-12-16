@@ -46,11 +46,20 @@ export const Loading = ({ error, retry }) =>
     <div className="card text-center text-sm text-red-700">{error}{retry && <button className="btn-ghost ml-3" onClick={retry}>Retry</button>}</div>
   ) : <p className="py-8 text-center text-sm text-gray-500">Loading…</p>
 
-export function Tabs({ tabs, value, onChange }) {
+export function Tabs({ tabs, value, onChange, label = 'Sections' }) {
+  const onKey = (e) => {
+    const keys = tabs.map(([k]) => k)
+    const i = keys.indexOf(value)
+    const to = e.key === 'ArrowRight' ? keys[(i + 1) % keys.length] : e.key === 'ArrowLeft' ? keys[(i - 1 + keys.length) % keys.length] : e.key === 'Home' ? keys[0] : e.key === 'End' ? keys[keys.length - 1] : null
+    if (!to) return
+    e.preventDefault(); onChange(to)
+    const list = e.currentTarget
+    setTimeout(() => list.querySelector('[aria-selected="true"]')?.focus(), 30)
+  }
   return (
-    <div className="flex flex-wrap gap-2" role="tablist">
+    <div className="flex flex-wrap gap-2" role="tablist" aria-label={label} onKeyDown={onKey}>
       {tabs.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
+        <button key={k} role="tab" aria-selected={value === k} tabIndex={value === k ? 0 : -1} onClick={() => onChange(k)}
           className={`rounded-lg px-4 py-2 text-sm font-semibold ${value === k ? 'bg-brand text-white' : 'bg-white text-gray-700 hover:bg-gray-100'}`}>{l}</button>
       ))}
     </div>

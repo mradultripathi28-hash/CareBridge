@@ -28,6 +28,7 @@ const SYMPTOMS = [
 ]
 
 const A = (label, to) => ({ label, to })
+const TAB = (label, tab) => A(label, `/patient?tab=${tab}`)
 
 async function answer(msg) {
   const t = ` ${msg.toLowerCase().replace(/\s+/g, ' ').trim()} `
@@ -47,21 +48,25 @@ async function answer(msg) {
     actions: [A('Book an appointment', '/book'), A('Find a doctor', '/doctors')],
   }
   if (has(t, [' cancel', ' reschedule', 'change my appointment', 'move my appointment'])) return {
-    reply: 'You can cancel or reschedule from your dashboard under Appointments (pending or confirmed visits only).', actions: [A('My appointments', '/patient')] }
+    reply: 'You can cancel or reschedule from your dashboard under Appointments (pending or confirmed visits only).', actions: [TAB('My appointments', 'appointments')] }
   if (has(t, ['prescription', 'medical record', 'my records', 'medical history', 'consultation notes'])) return {
-    reply: 'Your finalized consultation notes and prescriptions are under Medical records in your dashboard, where you can print or save them as PDF.', actions: [A('Medical records', '/patient')] }
+    reply: 'Your finalized consultation notes and prescriptions are under Medical records in your dashboard, where you can print or save them as PDF.', actions: [TAB('Medical records', 'records')] }
   if (has(t, ['lab ', 'report', 'test result', 'blood test'])) return {
-    reply: 'Lab requests and results (including downloadable reports) are under Lab reports in your dashboard.', actions: [A('Lab reports', '/patient')] }
+    reply: 'Lab requests and results (including downloadable reports) are under Lab reports in your dashboard.', actions: [TAB('Lab reports', 'labs')] }
   if (has(t, ['insurance', 'claim', 'policy', 'cashless'])) return {
-    reply: 'Add your policy under Insurance in your dashboard, then submit a claim on an unpaid invoice from the Billing tab. The clinic reviews it and the covered amount is deducted from what you pay.', actions: [A('Insurance & profile', '/patient')] }
+    reply: 'Add your policy under Insurance in your dashboard, then submit a claim on an unpaid invoice from the Billing tab. The clinic reviews it and the covered amount is deducted from what you pay.', actions: [TAB('Insurance & profile', 'insurance'), TAB('Billing', 'billing')] }
   if (has(t, ['bill', 'pay ', 'payment', 'invoice', 'receipt', 'refund'])) return {
-    reply: 'Invoices, online payment and receipts are under Billing in your dashboard.', actions: [A('Billing', '/patient')] }
+    reply: 'Invoices, online payment and receipts are under Billing in your dashboard.', actions: [TAB('Billing', 'billing'), TAB('Payment history', 'payments')] }
   if (has(t, ['abha', 'abdm', 'ayushman', 'health id'])) return {
-    reply: 'You can save your ABHA number and address under Insurance & profile. They are stored for convenience only; linking and verification with the ABDM network is not enabled yet.', actions: [A('Insurance & profile', '/patient')] }
+    reply: 'You can save your ABHA number and address under Insurance & profile. They are stored for convenience only; linking and verification with the ABDM network is not enabled yet.', actions: [TAB('Insurance & profile', 'insurance')] }
   if (has(t, ['video', 'online consult', 'teleconsult', 'tele consult', 'remote consult'])) return {
     reply: 'Some doctors offer video consultations. Choose "Video" when booking; you can join from your dashboard starting 15 minutes before the appointment.', actions: [A('Book a video visit', '/book'), A('See doctors', '/doctors')] }
-  if (has(t, ['log in', 'login', 'sign in', 'register', 'sign up', 'create account', 'forgot password'])) return {
-    reply: 'You can sign in or create a patient account here. (Password reset is not available yet; please contact the clinic.)', actions: [A('Sign in', '/login'), A('Register', '/register')] }
+  if (has(t, ['privacy', 'my data', 'download my', 'export my', 'consent', 'data protection'])) return {
+    reply: 'Under Insurance & profile you can download a copy of your data and manage what you have agreed to. The privacy notice explains what is kept and who can see it.', actions: [TAB('Privacy & my data', 'insurance'), A('Privacy notice', '/privacy')] }
+  if (has(t, ['notification', 'reminder', 'sms', 'email me', 'e-mail me', 'unsubscribe'])) return {
+    reply: 'You can turn e-mail on or off and opt in to SMS reminders under Insurance & profile. Security e-mails such as password resets are always sent.', actions: [TAB('Notification settings', 'insurance')] }
+  if (has(t, ['log in', 'login', 'sign in', 'register', 'sign up', 'create account', 'forgot password', 'reset my password', 'reset password', 'password'])) return {
+    reply: 'You can sign in, create a patient account, or reset a forgotten password here.', actions: [A('Sign in', '/login'), A('Register', '/register'), A('Reset password', '/forgot-password')] }
 
   for (const [dept, words] of SYMPTOMS) {
     if (has(t, words)) {

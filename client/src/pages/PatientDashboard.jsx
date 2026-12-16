@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { patch } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, StatusBadge, Modal, SlotPicker, Tabs, fmtDate, fmtTime, todayISO, inr, Stat } from '../ui.jsx'
@@ -26,7 +26,11 @@ function Row({ a, onCancel, onResched }) {
 }
 
 export default function PatientDashboard() {
-  const [tab, setTab] = useState('appointments')
+  const TABS = ['appointments', 'records', 'labs', 'billing', 'payments', 'insurance']
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('tab')
+  const tab = TABS.includes(asked) ? asked : 'appointments'
+  const setTab = (k) => setParams({ tab: k }, { replace: true })
   return (
     <div className="space-y-6">
       <Tabs value={tab} onChange={setTab} tabs={[['appointments', 'Appointments'], ['records', 'Medical records'], ['labs', 'Lab reports'], ['billing', 'Billing'], ['payments', 'Payment history'], ['insurance', 'Insurance & profile']]} />

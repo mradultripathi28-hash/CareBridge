@@ -195,8 +195,13 @@ try {
   const rash = await ask('I have a rash on my arm')
   const derm = (await call('GET', '/departments')).body.find((d) => d.name === 'Dermatology')
   assert.ok(rash.actions.some((a) => a.to === `/doctors?department=${derm.id}`)); assert.match(rash.reply, /can't diagnose/)
-  assert.ok((await ask('how do I cancel my appointment')).actions.some((a) => a.to === '/patient'))
-  assert.ok((await ask('where is my insurance claim')).actions.some((a) => a.to === '/patient'))
+  assert.ok((await ask('how do I cancel my appointment')).actions.some((a) => a.to === '/patient?tab=appointments'))
+  assert.ok((await ask('where is my insurance claim')).actions.some((a) => a.to === '/patient?tab=insurance'))
+  assert.ok((await ask('how do I download my data')).actions.some((a) => a.to === '/privacy'))
+  assert.ok((await ask('reset my password')).actions.some((a) => a.to === '/forgot-password'))
+  // every link the assistant can offer must point at a real dashboard tab or page
+  const tabs = ['appointments', 'records', 'labs', 'billing', 'payments', 'insurance']
+  for (const q of ['cancel', 'my records', 'lab report', 'pay my bill', 'insurance claim', 'privacy', 'sms reminders']) for (const a of (await ask(q)).actions) assert.ok(!a.to.startsWith('/patient?tab=') || tabs.includes(a.to.split('=')[1]), a.to)
   assert.ok((await ask('blah blah')).actions.length > 0)
   assert.equal((await call('POST', '/assistant', { message: '' })).status, 400)
   assert.equal((await call('POST', '/assistant', { message: 'x'.repeat(501) })).status, 400)

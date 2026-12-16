@@ -11,7 +11,11 @@ export default function Assistant() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const end = useRef(null)
+  const input = useRef(null)
+  const opener = useRef(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs, open])
+  useEffect(() => { if (open) input.current?.focus() }, [open])
+  const close = () => { setOpen(false); opener.current?.focus() }
 
   const send = async (m) => {
     const message = m.trim()
@@ -29,12 +33,12 @@ export default function Assistant() {
   return (
     <>
       {open && (
-        <section aria-label="Assistant" className="fixed right-4 bottom-20 z-40 flex h-[28rem] max-h-[75vh] w-80 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl">
+        <section role="dialog" aria-label="CareBridge assistant" onKeyDown={(e) => { if (e.key === 'Escape') close() }} className="fixed right-4 bottom-20 z-40 flex h-[28rem] max-h-[75vh] w-80 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between rounded-t-xl bg-brand-dark px-4 py-2.5 text-white">
             <span className="font-semibold">CareBridge assistant</span>
-            <button aria-label="Close assistant" onClick={() => setOpen(false)} className="text-xl leading-none">×</button>
+            <button aria-label="Close assistant" onClick={close} className="text-xl leading-none">×</button>
           </header>
-          <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
+          <div className="flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-live="polite">
             {msgs.map((m, i) => (
               <div key={i} className={m.from === 'me' ? 'text-right' : ''}>
                 <p className={`inline-block max-w-[90%] rounded-lg px-3 py-2 text-left text-sm ${m.from === 'me' ? 'bg-brand text-white' : m.emergency ? 'border border-red-300 bg-red-50 text-red-900' : 'bg-gray-100'}`}>{m.text}</p>
@@ -49,13 +53,13 @@ export default function Assistant() {
             <div ref={end} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); send(text) }} className="flex gap-2 border-t p-2">
-            <input aria-label="Message" className="input" maxLength={500} placeholder="Ask about booking, bills…" value={text} onChange={(e) => setText(e.target.value)} />
+            <input ref={input} aria-label="Message" className="input" maxLength={500} placeholder="Ask about booking, bills…" value={text} onChange={(e) => setText(e.target.value)} />
             <button className="btn" disabled={busy || !text.trim()}>Send</button>
           </form>
           <p className="px-3 pb-2 text-[10px] text-gray-400">Not medical advice. Messages are not stored.</p>
         </section>
       )}
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Open assistant"
+      <button ref={opener} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Close assistant' : 'Open assistant'}
         className="fixed right-4 bottom-4 z-40 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-brand-dark">💬 Help</button>
     </>
   )

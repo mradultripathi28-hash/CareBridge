@@ -29,6 +29,7 @@ function Layout() {
   const link = ({ isActive }) => `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-white/20' : 'hover:bg-white/10'}`
   return (
     <div className="flex min-h-screen flex-col">
+      <a href="#main" className="skip-link">Skip to main content</a>
       <header className="bg-brand-dark text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
           <Link to="/" className="text-lg font-extrabold tracking-wide">CareBridge</Link>
@@ -53,7 +54,7 @@ function Layout() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8"><Outlet /></main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 focus:outline-none"><Outlet /></main>
       <footer className="border-t border-gray-200 py-5 text-center text-xs text-gray-500">
         CareBridge — In an emergency, call 112 or your local emergency number. · <Link className="underline" to="/privacy">Privacy notice</Link>
       </footer>

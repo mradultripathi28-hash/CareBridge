@@ -17,3 +17,9 @@ body { @apply bg-[#f6f9f9] text-gray-800; }
   .label { @apply mb-1 block text-sm font-medium text-gray-700; }
   .card { @apply rounded-xl border border-gray-200 bg-white p-5; }
 }
+
+/* Keyboard focus must always be visible. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; background: #fff; color: #0f4c4a; padding: .5rem 1rem; font-weight: 600; }
+.skip-link:focus { left: .5rem; top: .5rem; }
