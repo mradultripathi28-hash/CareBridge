@@ -249,6 +249,35 @@ export async function migrate() {
       used_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS notification_preferences (
+      user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      email_enabled BOOLEAN NOT NULL DEFAULT true,
+      sms_enabled BOOLEAN NOT NULL DEFAULT false,
+      sms_consent_at TIMESTAMPTZ,
+      email_suppressed TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS message_outbox (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      channel TEXT NOT NULL CHECK (channel IN ('email','sms')),
+      category TEXT NOT NULL,
+      template TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sending','sent','delivered','bounced','complained','failed','skipped')),
+      skip_reason TEXT,
+      provider TEXT,
+      provider_message_id TEXT,
+      attempts INT NOT NULL DEFAULT 0,
+      last_error TEXT,
+      payload JSONB,
+      dedupe_key TEXT UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      sent_at TIMESTAMPTZ,
+      delivered_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS message_outbox_provider_id ON message_outbox (provider_message_id) WHERE provider_message_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS message_outbox_status ON message_outbox (status, id DESC);
     CREATE TABLE IF NOT EXISTS payment_attempts (
       id SERIAL PRIMARY KEY,
       invoice_id INT NOT NULL REFERENCES invoices(id),

@@ -1,4 +1,5 @@
 import { register } from './queue.js'
+import './messaging/outbox.js' // registers the message.send handler
 import { sendReminders } from './services.js'
 import { expireStale } from './payments/attempts.js'
 

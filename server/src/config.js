@@ -8,6 +8,9 @@ export function validateConfig(env = process.env) {
   const problems = []
   if (env.REDIS_URL && !/^rediss?:\/\//.test(env.REDIS_URL)) problems.push('REDIS_URL must start with redis:// or rediss://')
   if (env.CRON_SECRET && env.CRON_SECRET.length < 24) problems.push('CRON_SECRET must be at least 24 characters')
+  if (env.EMAIL_PROVIDER === 'resend')
+    for (const k of ['RESEND_API_KEY', 'EMAIL_FROM']) if (!env[k]) problems.push(`${k} must be set when EMAIL_PROVIDER=resend`)
+  if (env.SMS_PROVIDER === 'msg91' && !env.MSG91_AUTH_KEY) problems.push('MSG91_AUTH_KEY must be set when SMS_PROVIDER=msg91')
   if (env.PAYMENT_PROVIDER === 'razorpay')
     for (const k of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'])
       if (!env[k]) problems.push(`${k} must be set when PAYMENT_PROVIDER=razorpay`)

@@ -1,17 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { query } from './db.js'
+import { query, one } from './db.js'
+import { dispatch, CATEGORY } from './messaging/outbox.js'
+import { emailConfigured } from './messaging/providers.js'
 
-// ---- Notifications: always stored in-app; email/SMS channels are pluggable adapters. ----
-// Replace `channels` entries with real providers (SES/SendGrid, Twilio/WhatsApp Business).
-export const channels = {
-  email: async (user, n) => { if (process.env.NOTIFY_LOG === '1') console.log(`[email → ${user}] ${n.title}`) },
-  sms: async (user, n) => { if (process.env.NOTIFY_LOG === '1') console.log(`[sms → ${user}] ${n.title}`) },
-}
-
-// Transactional email (password reset). Replace the body with a real provider (SES/SendGrid/SMTP).
-// Without NOTIFY_LOG=1 nothing is sent or logged, so reset links never reach logs by accident.
+// ---- Notifications: always stored in-app; e-mail/SMS go through the outbox (src/messaging/outbox.js). ----
+// Transactional security e-mail (password reset / staff invite). The default implementation queues it through the
+// outbox; the link travels only in the job data, never in the database. Tests replace this function.
+// Without a configured e-mail provider nothing is sent, and the link is only printed when NOTIFY_LOG=1 (dev).
 export const mailer = {
-  async send(to, subject, text) { if (process.env.NOTIFY_LOG === '1') console.log(`[mail → ${to}] ${subject}\n${text}`) },
+  async send(to, subject, text) {
+    const u = await one('SELECT id FROM users WHERE lower(email)=lower($1)', [to])
+    if (!u) return
+    if (!emailConfigured() && process.env.NOTIFY_LOG === '1') console.log(`[mail -> ${to}] ${subject}\n${text}`)
+    await dispatch({ userId: u.id, category: 'security', security: { subject, text } })
+  },
 }
 
 // Issues a single-use reset link (30 min; invites get 3 days). Only the SHA-256 of the token is stored.
@@ -28,11 +30,12 @@ export async function sendResetLink(u, { invite = false } = {}) {
       : `Hello ${u.name},\n\nUse this link within 30 minutes to choose a new password:\n${link}\n\nIf you did not ask for this, ignore this email.`)
 }
 
-export async function notify(userId, type, title, body = '') {
+// opts: { dedupeKey } so a retried caller cannot message twice; { sms: { template, vars } } to also text (opt-in users only).
+export async function notify(userId, type, title, body = '', opts = {}) {
   if (!userId) return
   try {
     await query(`INSERT INTO notifications (user_id,type,title,body) VALUES ($1,$2,$3,$4)`, [userId, type, title, body])
-    await Promise.all(Object.values(channels).map((send) => send(userId, { type, title, body })))
+    await dispatch({ userId, category: CATEGORY[type] ?? 'general', title, body, sms: opts.sms, dedupeKey: opts.dedupeKey })
   } catch (e) {
     // A notification failure must never break the user's action.
     console.error('notify failed:', e.message)
@@ -71,7 +74,8 @@ export async function sendReminders(now = new Date()) {
   for (const a of rows) {
     // Claim first so concurrent runs cannot double-send.
     const claimed = await query(`UPDATE appointments SET reminder_sent = true WHERE id=$1 AND NOT reminder_sent RETURNING id`, [a.id])
-    if (claimed.length) await notify(a.patient_id, 'reminder', 'Appointment tomorrow', `You have an appointment with ${a.doctor_name} tomorrow at ${a.start_time}.`)
+    if (claimed.length) await notify(a.patient_id, 'reminder', 'Appointment tomorrow', `You have an appointment with ${a.doctor_name} tomorrow at ${a.start_time}.`,
+      { dedupeKey: `reminder-${a.id}`, sms: { template: 'reminder', vars: [a.doctor_name, a.start_time] } })
   }
   return rows.length
 }

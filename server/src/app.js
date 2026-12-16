@@ -16,6 +16,7 @@ import assistantRoutes from './routes/assistant.js'
 import webhookRoutes from './routes/webhooks.js'
 import internalRoutes from './routes/internal.js'
 import systemRoutes from './routes/system.js'
+import messageRoutes from './routes/messages.js'
 import { securityHeaders, requestLog } from './security.js'
 import { one } from './db.js'
 
@@ -33,6 +34,7 @@ export function createApp() {
   app.use('/api/webhooks', webhookRoutes)
   app.use('/api/internal', internalRoutes)
   app.use('/api/admin/system', systemRoutes)
+  app.use('/api/admin/messages', messageRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/lab', labRoutes)
   app.use('/api/billing', billingRoutes)

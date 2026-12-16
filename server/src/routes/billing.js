@@ -98,7 +98,7 @@ r.post('/:id/pay', auth('patient', 'admin'), wrap(async (req, res) => {
     if (/uniq_invoice_payment|duplicate key/i.test(e.message)) throw new HttpError(409, 'Invoice is already paid')
     throw e
   }
-  await notify(inv.patient_id, 'billing', 'Payment received', `Receipt for ${inv.number}: ₹${inv.payable} paid (${method}).`)
+  await notify(inv.patient_id, 'billing', 'Payment received', `Receipt for ${inv.number}: ₹${inv.payable} paid (${method}).`, { dedupeKey: `paid-${inv.id}`, sms: { template: 'billing', vars: [inv.number, inv.payable] } })
   res.json((await withDetails(await query(`${INV_SELECT} WHERE i.id=$1`, [inv.id])))[0])
 }))
 

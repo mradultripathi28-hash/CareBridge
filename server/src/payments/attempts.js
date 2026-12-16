@@ -59,7 +59,7 @@ export async function settleCaptured(attempt, { paymentId, amountPaise, currency
   }
   if (result.settled && !result.already) {
     const inv = await one('SELECT number, patient_id FROM invoices WHERE id=$1', [attempt.invoice_id])
-    await notify(inv.patient_id, 'billing', 'Payment received', `Receipt for ${inv.number}: ₹${attempt.amount} paid online.`)
+    await notify(inv.patient_id, 'billing', 'Payment received', `Receipt for ${inv.number}: ₹${attempt.amount} paid online.`, { dedupeKey: `paid-${attempt.invoice_id}`, sms: { template: 'billing', vars: [inv.number, attempt.amount] } })
     await audit(inv.patient_id, 'payment_captured', 'invoice', attempt.invoice_id)
   }
   if (result.reason === 'invoice_not_unpaid') await audit(null, 'payment_needs_refund', 'payment_attempt', attempt.id)

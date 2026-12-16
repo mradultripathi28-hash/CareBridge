@@ -9,6 +9,7 @@ export function InsuranceProfile() {
       <Policy />
       <Profile />
       <Claims />
+      <NotificationPrefs />
       <ChangePassword />
     </div>
   )
@@ -112,6 +113,37 @@ function ChangePassword() {
           <input id="np" type="password" required minLength={8} autoComplete="new-password" className="input" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
       </form>
+    </section>
+  )
+}
+
+function NotificationPrefs() {
+  const { data, error, loading, reload } = useFetch('/notifications/preferences')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (loading || error) return <Loading error={error} retry={reload} />
+  const save = async (patch) => {
+    setMsg(''); setBusy(true)
+    try { await put('/notifications/preferences', patch); reload() } catch (e) { setMsg(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <section className="card">
+      <h2 className="mb-1 font-semibold text-brand-dark">Notifications</h2>
+      <p className="mb-3 text-sm text-gray-600">Appointment reminders and payment receipts always appear in the app. Choose where else you want them.</p>
+      <ErrorMsg>{msg}</ErrorMsg>
+      <label className="flex items-start gap-3 py-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={data.email} disabled={busy || Boolean(data.emailSuppressed)} onChange={(e) => save({ email: e.target.checked })} />
+        <span><b>E-mail</b>{!data.emailAvailable && <span className="ml-2 text-xs text-amber-700">not enabled on this site yet</span>}
+          <span className="block text-gray-500">Reminders, receipts and claim updates. Password-reset e-mails are always sent.</span>
+          {data.emailSuppressed && <span className="block text-red-700">Your address was reported as undeliverable, so e-mail is paused. Contact the clinic.</span>}</span>
+      </label>
+      <label className="flex items-start gap-3 py-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={data.sms} disabled={busy || (!data.sms && !data.hasPhone)} onChange={(e) => save({ sms: e.target.checked })} />
+        <span><b>SMS</b>{!data.smsAvailable && <span className="ml-2 text-xs text-amber-700">not enabled on this site yet</span>}
+          <span className="block text-gray-500">I agree to receive appointment reminders and payment receipts by text message on the mobile number in my profile. I can turn this off at any time.</span>
+          {!data.hasPhone && <span className="block text-amber-700">Add a valid mobile number in your profile first.</span>}
+          {data.sms && data.smsConsentAt && <span className="block text-xs text-gray-500">Consent given on {String(data.smsConsentAt).slice(0, 10)}.</span>}</span>
+      </label>
     </section>
   )
 }

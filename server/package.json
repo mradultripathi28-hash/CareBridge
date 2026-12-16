@@ -8,7 +8,7 @@
     "dev": "node --watch src/index.js",
     "seed": "node src/seed.js --reset",
     "move-files": "node src/move-files.js",
-    "test": "node test/smoke.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/hardening.test.js && node test/roles.test.js && node test/payments.test.js && node test/queue.test.js && node test/redis-down.test.js && node test/redis.test.js"
+    "test": "node test/smoke.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/hardening.test.js && node test/roles.test.js && node test/payments.test.js && node test/queue.test.js && node test/redis-down.test.js && node test/messaging.test.js && node test/redis.test.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.0",
