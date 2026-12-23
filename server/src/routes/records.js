@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { query, one, tx } from '../db.js'
 import { HttpError, wrap, auth, isDate, apptCode, APPT_SELECT } from '../util.js'
 import { notify, audit } from '../services.js'
+import { cleanVitals, withBmi, VITALS_COLS, getProfile, allergyHits } from '../healthprofile.js'
 
 const r = Router()
 
@@ -24,12 +25,24 @@ async function consultationWithItems(appointmentId) {
       to_char(follow_up_date,'YYYY-MM-DD') AS follow_up_date, finalized_at FROM consultations WHERE appointment_id=$1`, [appointmentId])
   if (!c) return null
   c.prescriptions = await query(`SELECT medicine,dosage,frequency,duration,instructions FROM prescription_items WHERE consultation_id=$1 ORDER BY id`, [c.id])
+  c.vitals = withBmi(await one(`SELECT ${VITALS_COLS} FROM consultation_vitals WHERE consultation_id=$1`, [c.id]))
   return c
 }
 
 r.get('/consultations/appointment/:id', auth('doctor'), wrap(async (req, res) => {
   const a = await doctorAppt(req)
   res.json(await consultationWithItems(a.id))
+}))
+
+// Who the doctor is about to see: demographics, allergies, conditions and the last recorded vitals. Audited.
+r.get('/records/appointment/:id/patient', auth('doctor'), wrap(async (req, res) => {
+  const a = await doctorAppt(req)
+  const profile = await getProfile(a.patient_id)
+  const last = await one(`SELECT ${VITALS_COLS}, to_char(a.date,'YYYY-MM-DD') AS date
+    FROM consultation_vitals v JOIN consultations c ON c.id=v.consultation_id JOIN appointments a ON a.id=c.appointment_id
+    WHERE c.patient_id=$1 AND c.finalized_at IS NOT NULL ORDER BY a.date DESC, c.id DESC LIMIT 1`, [a.patient_id])
+  await audit(req.user.id, 'read', 'patient_profile', a.patient_id)
+  res.json({ name: a.patient_name, profile, last_vitals: withBmi(last) })
 }))
 
 function cleanBody(b) {
@@ -44,6 +57,7 @@ function cleanBody(b) {
   return {
     symptoms: txt(b.symptoms, 'Symptoms'), diagnosis: txt(b.diagnosis, 'Diagnosis'), notes: txt(b.notes, 'Notes'),
     treatment_plan: txt(b.treatment_plan, 'Treatment plan'), follow_up_date: b.follow_up_date || null, prescriptions,
+    vitals: cleanVitals(b.vitals),
   }
 }
 
@@ -63,6 +77,12 @@ r.put('/consultations/appointment/:id', auth('doctor'), wrap(async (req, res) =>
       id = (await q(`INSERT INTO consultations (appointment_id,doctor_id,patient_id,symptoms,diagnosis,notes,treatment_plan,follow_up_date)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [a.id, a.doctor_id, a.patient_id, b.symptoms, b.diagnosis, b.notes, b.treatment_plan, b.follow_up_date]))[0].id
     }
+    if (b.vitals) {
+      const v = b.vitals
+      await q(`INSERT INTO consultation_vitals (consultation_id,bp_sys,bp_dia,pulse,spo2,temp_c,weight_kg,height_cm) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT (consultation_id) DO UPDATE SET bp_sys=$2,bp_dia=$3,pulse=$4,spo2=$5,temp_c=$6,weight_kg=$7,height_cm=$8`,
+        [id, v.bp_sys, v.bp_dia, v.pulse, v.spo2, v.temp_c, v.weight_kg, v.height_cm])
+    } else await q('DELETE FROM consultation_vitals WHERE consultation_id=$1', [id])
     await q('DELETE FROM prescription_items WHERE consultation_id=$1', [id])
     for (const i of b.prescriptions)
       await q(`INSERT INTO prescription_items (consultation_id,medicine,dosage,frequency,duration,instructions) VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -114,8 +134,10 @@ async function loadRecords(whereSql, params) {
   const apptIds = cons.map((c) => Number(c.appointment_id)).join(',')
   const items = await query(`SELECT consultation_id,medicine,dosage,frequency,duration,instructions FROM prescription_items WHERE consultation_id IN (${ids}) ORDER BY id`)
   const labs = await query(`SELECT id,appointment_id,test_name,status,result_text,(file_name IS NOT NULL) AS has_file,file_name FROM lab_requests WHERE appointment_id IN (${apptIds}) ORDER BY id`)
+  const vit = await query(`SELECT consultation_id, ${VITALS_COLS} FROM consultation_vitals WHERE consultation_id IN (${ids})`)
   return cons.map((c) => ({
     ...c,
+    vitals: withBmi(vit.find((v) => v.consultation_id === c.id) ?? null),
     prescriptions: items.filter((i) => i.consultation_id === c.id),
     labs: labs.filter((l) => l.appointment_id === c.appointment_id),
   }))

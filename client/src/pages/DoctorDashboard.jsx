@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DoctorProfile } from './HealthProfile.jsx'
 import { Link } from 'react-router-dom'
 import { get, patch, put, post, del, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
@@ -79,7 +80,7 @@ export default function DoctorDashboard() {
               </ul>
             )}
         </section>
-      ) : tab === 'labs' ? <DoctorLabs /> : tab === 'patients' ? <MyPatients onHistory={setHistory} /> : tab === 'followups' ? <FollowUps onHistory={setHistory} /> : tab === 'account' ? <><NotificationPrefs /><ChangePassword /></> : <><Availability /><TimeOff /></>}
+      ) : tab === 'labs' ? <DoctorLabs /> : tab === 'patients' ? <MyPatients onHistory={setHistory} /> : tab === 'followups' ? <FollowUps onHistory={setHistory} /> : tab === 'account' ? <><DoctorProfile /><NotificationPrefs /><ChangePassword /></> : <><Availability /><TimeOff /></>}
       {consult && <ConsultationModal appt={consult} onClose={() => setConsult(null)} onDone={() => { setConsult(null); appts.reload(); stats.reload() }} />}
       {history && <HistoryModal appt={history} onClose={() => setHistory(null)} />}
     </div>

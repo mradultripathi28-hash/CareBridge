@@ -20,6 +20,7 @@ export function Records() {
               <p className="text-sm text-gray-600">{c.doctor_name} · {c.department} · {fmtDate(c.date)}</p></div>
             <button className="btn-ghost" onClick={() => printPrescription(c) || setMsg('Allow pop-ups to print the prescription.')}>Print / save prescription</button>
           </div>
+          {c.vitals && <p className="mt-2 text-sm text-gray-600">Vitals: {[c.vitals.bp_sys && `BP ${c.vitals.bp_sys}/${c.vitals.bp_dia}`, c.vitals.pulse && `pulse ${c.vitals.pulse}`, c.vitals.temp_c && `${c.vitals.temp_c}°C`, c.vitals.spo2 && `SpO₂ ${c.vitals.spo2}%`, c.vitals.weight_kg && `${c.vitals.weight_kg} kg`, c.vitals.height_cm && `${c.vitals.height_cm} cm`, c.vitals.bmi && `BMI ${c.vitals.bmi}`].filter(Boolean).join(' · ')}</p>}
           <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
             {c.symptoms && <div><dt className="font-medium text-gray-500">Symptoms</dt><dd>{c.symptoms}</dd></div>}
             {c.notes && <div><dt className="font-medium text-gray-500">Doctor's notes</dt><dd>{c.notes}</dd></div>}

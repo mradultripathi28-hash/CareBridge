@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { audit, notify, sendResetLink } from '../services.js'
 import { query, one, tx } from '../db.js'
 import { verifyChain } from '../auditchain.js'
+import { cleanProfile, getProfile, saveProfile } from '../healthprofile.js'
 import { HttpError, wrap, auth, toId, todayStr, isDate, APPT_SELECT } from '../util.js'
 
 const r = Router()
@@ -71,6 +72,49 @@ r.get('/patients', wrap(async (req, res) => {
       (SELECT coalesce(sum(ii.amount),0) FROM invoices i JOIN invoice_items ii ON ii.invoice_id=i.id WHERE i.patient_id=u.id AND i.status='unpaid')::int AS unpaid
     FROM users u WHERE u.role='patient' AND (lower(u.name) LIKE $1 OR lower(u.email) LIKE $1)
       ${st === 'active' ? 'AND u.active' : st === 'inactive' ? 'AND NOT u.active' : ''} ORDER BY u.created_at DESC LIMIT 200`, [q]))
+}))
+
+// Registers a patient at the front desk. They get an e-mail to choose their own password (no password is ever shared).
+r.post('/patients', wrap(async (req, res) => {
+  const { name, email, phone } = req.body ?? {}
+  if (!String(name ?? '').trim() || !/^\S+@\S+\.\S+$/.test(email ?? '')) throw new HttpError(400, 'Name and a valid email are required')
+  if (phone && !/^[0-9+\-\s]{7,20}$/.test(String(phone))) throw new HttpError(400, 'Enter a valid phone number')
+  const profile = cleanProfile(req.body)
+  if (await one('SELECT id FROM users WHERE email=$1', [email.toLowerCase()])) throw new HttpError(409, 'An account with this email already exists')
+  const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 10)
+  const [u] = await query(`INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,'patient') RETURNING id,name,email,phone,role,active`,
+    [name.trim(), email.toLowerCase(), phone || null, hash])
+  await saveProfile(u.id, profile, req.user.id)
+  await sendResetLink(u, { invite: true })
+  await audit(req.user.id, 'patient_registered', 'user', u.id)
+  res.status(201).json(u)
+}))
+
+// Administrative summary of one patient: contact, demographics, visits and money. Diagnoses and notes are not shown here.
+r.get('/patients/:id', wrap(async (req, res) => {
+  const id = toId(req.params.id)
+  const u = await one(`SELECT id, name, email, phone, active, abha_number, to_char(created_at,'YYYY-MM-DD') AS joined FROM users WHERE id=$1 AND role='patient'`, [id])
+  if (!u) throw new HttpError(404, 'Patient not found')
+  const [profile, appts, money, reqs] = await Promise.all([
+    getProfile(id),
+    query(`SELECT a.id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, a.start_time, a.status, du.name AS doctor_name, dep.name AS department
+      FROM appointments a JOIN doctors d ON d.id=a.doctor_id JOIN users du ON du.id=d.user_id JOIN departments dep ON dep.id=d.department_id
+      WHERE a.patient_id=$1 ORDER BY a.date DESC, a.start_time DESC LIMIT 10`, [id]),
+    one(`SELECT coalesce(sum(ii.amount) FILTER (WHERE i.status='unpaid'),0)::int AS unpaid, coalesce(sum(ii.amount) FILTER (WHERE i.status='paid'),0)::int AS paid
+      FROM invoices i JOIN invoice_items ii ON ii.invoice_id=i.id WHERE i.patient_id=$1`, [id]),
+    query(`SELECT id, kind, status FROM account_requests WHERE user_id=$1 AND status='open'`, [id]),
+  ])
+  await audit(req.user.id, 'read', 'patient_summary', id)
+  res.json({ ...u, profile, appointments: appts, money, open_requests: reqs })
+}))
+
+// Front-desk edit of demographics (for example a corrected date of birth or a new emergency contact).
+r.put('/patients/:id/profile', wrap(async (req, res) => {
+  const id = toId(req.params.id)
+  if (!(await one(`SELECT 1 AS x FROM users WHERE id=$1 AND role='patient'`, [id]))) throw new HttpError(404, 'Patient not found')
+  const saved = await saveProfile(id, cleanProfile(req.body), req.user.id)
+  await audit(req.user.id, 'write', 'health_profile', id)
+  res.json(saved)
 }))
 
 // Deactivate / reactivate a patient account (sign-in only; records are never touched). Takes effect on the next request.

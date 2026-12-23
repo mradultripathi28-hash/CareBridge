@@ -138,7 +138,8 @@ function Queue() {
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
               <div><p className="font-semibold">{c.patient_name} <span className="font-normal text-gray-500">· {c.doctor_name} · {fmtDate(c.date)} · {c.code}</span>
                 <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${c.age_hours >= 24 ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700'}`}>{c.age_hours < 1 ? 'new' : c.age_hours < 48 ? `${c.age_hours} h` : `${Math.floor(c.age_hours / 24)} d`}</span></p>
-                <p className="text-sm text-gray-600">{c.items.map((i) => `${i.medicine}${i.dosage ? ' ' + i.dosage : ''}`).join('; ')}</p></div>
+                <p className="text-sm text-gray-600">{c.items.map((i) => `${i.medicine}${i.dosage ? ' ' + i.dosage : ''}`).join('; ')}</p>
+                {c.allergy_alerts?.length > 0 && <p className="mt-1 rounded bg-red-50 px-2 py-1 text-sm font-semibold text-red-800" role="alert">Allergy check: {c.allergy_alerts.map((a) => `${a.medicine} (patient lists “${a.allergy}”)`).join(', ')}</p>}</div>
               <div className="flex gap-2"><button className="btn-ghost" onClick={() => setSkip(c)}>Not filling</button><button className="btn" onClick={() => setTarget(c)}>Dispense</button></div>
             </li>
           ))}
@@ -230,6 +231,8 @@ function Dispense({ c, onClose, onDone }) {
   }
   return (
     <Modal title={`Dispense — ${c.patient_name}`} onClose={onClose}>
+      {c.allergy_alerts?.length > 0 && <p className="mb-2 rounded bg-red-50 p-2 text-sm font-semibold text-red-800" role="alert">Allergy check: {c.allergy_alerts.map((a) => `${a.medicine} (patient lists “${a.allergy}”)`).join(', ')}. Confirm with the doctor before dispensing.</p>}
+      {c.allergies && !c.allergy_alerts?.length && <p className="mb-2 text-xs text-gray-500">Patient-reported allergies: {c.allergies}</p>}
       <p className="mb-2 text-sm text-gray-600">Prescribed: {c.items.map((i) => `${i.medicine}${i.dosage ? ' ' + i.dosage : ''}${i.frequency ? ', ' + i.frequency : ''}${i.duration ? ', ' + i.duration : ''}`).join(' · ')}</p>
       {meds.loading ? <Loading /> : (
         <div className="space-y-2">

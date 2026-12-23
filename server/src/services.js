@@ -26,7 +26,7 @@ export async function sendResetLink(u, { invite = false } = {}) {
     [u.id, createHash('sha256').update(token).digest('hex'), invite ? '3 days' : '30 minutes'])
   const origin = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173'
   const link = `${origin}/reset-password?token=${token}`
-  await mailer.send(u.email, invite ? 'Your CareBridge staff account' : 'Reset your CareBridge password',
+  await mailer.send(u.email, invite ? (u.role === 'patient' ? 'Your CareBridge account' : 'Your CareBridge staff account') : 'Reset your CareBridge password',
     invite
       ? `Hello ${u.name},\n\nAn account was created for you. Choose your password within 3 days:\n${link}`
       : `Hello ${u.name},\n\nUse this link within 30 minutes to choose a new password:\n${link}\n\nIf you did not ask for this, ignore this email.`)

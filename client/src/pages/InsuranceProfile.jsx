@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TwoStep } from './TwoStep.jsx'
+import { HealthProfile } from './HealthProfile.jsx'
 import { get, put, post, setToken, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, inr, fmtDate } from '../ui.jsx'
@@ -10,6 +11,7 @@ export function InsuranceProfile() {
     <div className="grid gap-6 lg:grid-cols-2">
       <Policy />
       <Profile />
+      <HealthProfile />
       <Claims />
       <NotificationPrefs />
       <PrivacyCard />

@@ -11,11 +11,13 @@ export function ConsultationModal({ appt, onClose, onDone }) {
   const [info, setInfo] = useState('')
   const [lab, setLab] = useState('')
   const labs = useFetch('/lab/doctor')
+  const who = useFetch(`/records/appointment/${appt.id}/patient`)
 
   useEffect(() => {
     get(`/consultations/appointment/${appt.id}`).then((c) => setF({
       symptoms: c?.symptoms ?? appt.reason ?? '', diagnosis: c?.diagnosis ?? '', notes: c?.notes ?? '',
       treatment_plan: c?.treatment_plan ?? '', follow_up_date: c?.follow_up_date ?? '', prescriptions: c?.prescriptions ?? [],
+      vitals: { bp_sys: '', bp_dia: '', pulse: '', spo2: '', temp_c: '', weight_kg: '', height_cm: '', ...Object.fromEntries(Object.entries(c?.vitals ?? {}).filter(([k]) => k !== 'bmi').map(([k, v]) => [k, v ?? ''])) },
     })).catch((e) => setErr(e.message))
   }, [appt])
 
@@ -23,6 +25,10 @@ export function ConsultationModal({ appt, onClose, onDone }) {
 
   const set = (k) => (e) => { setInfo(''); setF({ ...f, [k]: e.target.value }) }
   const setItem = (i, k, v) => { setInfo(''); setF({ ...f, prescriptions: f.prescriptions.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }) }
+  const setVital = (k) => (e) => { setInfo(''); setF({ ...f, vitals: { ...f.vitals, [k]: e.target.value } }) }
+  const prof = who.data?.profile
+  const allergyTerms = (prof?.allergies ?? '').toLowerCase().split(/[,;\n]+/).map((t) => t.replace(/\b(allergy|allergic|allergies|to|sensitivity|intolerance|reaction)\b/g, ' ').replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 3)
+  const clash = (m) => allergyTerms.find((t) => m.toLowerCase().includes(t))
   const payload = () => ({ ...f, follow_up_date: f.follow_up_date || null, prescriptions: f.prescriptions.filter((p) => p.medicine.trim()) })
 
   const save = async () => {
@@ -48,7 +54,23 @@ export function ConsultationModal({ appt, onClose, onDone }) {
   return (
     <Modal title={`Consultation — ${appt.patient_name}`} onClose={onClose}>
       <p className="mb-3 text-sm text-gray-500">{fmtDate(appt.date)} at {fmtTime(appt.start_time)} · {appt.code}</p>
+      {prof && (
+        <div className="mb-3 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+          <p className="font-medium">{[prof.age != null && `${prof.age} years`, prof.gender, prof.blood_group && `blood group ${prof.blood_group}`].filter(Boolean).join(' · ') || 'No demographics on file'}</p>
+          <p className={prof.allergies ? 'font-semibold text-red-800' : 'text-gray-500'}>Allergies: {prof.allergies || 'none recorded'}</p>
+          <p className="text-gray-700">Conditions: {prof.conditions || 'none recorded'}</p>
+          {who.data.last_vitals && <p className="text-gray-500">Last vitals ({who.data.last_vitals.date}): {[who.data.last_vitals.bp_sys && `BP ${who.data.last_vitals.bp_sys}/${who.data.last_vitals.bp_dia}`, who.data.last_vitals.weight_kg && `${who.data.last_vitals.weight_kg} kg`, who.data.last_vitals.bmi && `BMI ${who.data.last_vitals.bmi}`].filter(Boolean).join(' · ')}</p>}
+        </div>
+      )}
       <div className="space-y-3">
+        <fieldset className="rounded-lg border border-gray-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-brand">Vitals</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[['bp_sys', 'BP systolic'], ['bp_dia', 'BP diastolic'], ['pulse', 'Pulse /min'], ['spo2', 'SpO₂ %'], ['temp_c', 'Temp °C'], ['weight_kg', 'Weight kg'], ['height_cm', 'Height cm']].map(([k, l]) => (
+              <div key={k}><label className="label" htmlFor={`v-${k}`}>{l}</label><input id={`v-${k}`} inputMode="decimal" className="input" value={f.vitals[k]} onChange={setVital(k)} /></div>
+            ))}
+          </div>
+        </fieldset>
         <div><label className="label" htmlFor="c-sym">Symptoms</label><textarea id="c-sym" rows={2} className="input" value={f.symptoms} onChange={set('symptoms')} /></div>
         <div><label className="label" htmlFor="c-dx">Diagnosis *</label><input id="c-dx" className="input" value={f.diagnosis} onChange={set('diagnosis')} /></div>
         <div><label className="label" htmlFor="c-n">Observations / notes</label><textarea id="c-n" rows={2} className="input" value={f.notes} onChange={set('notes')} /></div>
@@ -60,6 +82,7 @@ export function ConsultationModal({ appt, onClose, onDone }) {
           {f.prescriptions.map((p, i) => (
             <div key={i} className="mb-3 grid grid-cols-2 gap-2 border-b border-gray-100 pb-3">
               <input aria-label={`Medicine ${i + 1}`} placeholder="Medicine" className="input col-span-2" value={p.medicine} onChange={(e) => setItem(i, 'medicine', e.target.value)} />
+              {p.medicine && clash(p.medicine) && <p className="col-span-2 rounded bg-red-50 p-2 text-sm font-semibold text-red-800" role="alert">The patient lists an allergy to “{clash(p.medicine)}”. Check before prescribing.</p>}
               <input aria-label="Dosage" placeholder="Dosage (e.g. 500mg)" className="input" value={p.dosage} onChange={(e) => setItem(i, 'dosage', e.target.value)} />
               <input aria-label="Frequency" placeholder="Frequency (e.g. twice daily)" className="input" value={p.frequency} onChange={(e) => setItem(i, 'frequency', e.target.value)} />
               <input aria-label="Duration" placeholder="Duration (e.g. 5 days)" className="input" value={p.duration} onChange={(e) => setItem(i, 'duration', e.target.value)} />

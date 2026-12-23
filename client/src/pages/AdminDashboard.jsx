@@ -8,6 +8,7 @@ import { MessagesAdmin } from './AdminMessages.jsx'
 import { Pharmacy, ClaimsAdmin } from './AdminPhase3.jsx'
 import { StaffAdmin, AuditLog } from './AdminPhase4.jsx'
 import { RequestsAdmin } from './AdminRequests.jsx'
+import { RegisterPatient, PatientSummary } from './HealthProfile.jsx'
 import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 
 const TABS = [['overview', 'Overview'], ['appointments', 'Appointments'], ['billing', 'Billing'], ['payments', 'Online payments'], ['claims', 'Insurance claims'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['reports', 'Reports'], ['doctors', 'Doctors'], ['departments', 'Departments'], ['patients', 'Patients'], ['requests', 'Requests'], ['staff', 'Staff'], ['audit', 'Audit log'], ['messages', 'Messages'], ['system', 'System'], ['account', 'Account']]
@@ -304,6 +305,8 @@ function Patients() {
   const [status, setStatus] = useState('')
   const { data, error, loading, reload } = useFetch(`/admin/patients?q=${encodeURIComponent(q)}${status ? `&status=${status}` : ''}`)
   const [err, setErr] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [view, setView] = useState(null)
   const toggle = async (p) => {
     if (p.active && !window.confirm(`Block ${p.name} from signing in? Their records are kept.`)) return
     setErr('')
@@ -312,6 +315,7 @@ function Patients() {
   return (
     <section className="card">
       <div className="mb-4 flex flex-wrap items-end gap-3">
+        <button className="btn order-last ml-auto" onClick={() => setAdding(true)}>+ Register patient</button>
         <div className="max-w-sm flex-1"><label className="label" htmlFor="pq">Search patients</label><input id="pq" className="input" placeholder="Name or email" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div><label className="label" htmlFor="pst">Accounts</label>
           <select id="pst" className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="active">Active</option><option value="inactive">Blocked / closed</option></select></div>
@@ -327,11 +331,13 @@ function Patients() {
                 <td className="pr-3">{p.email}</td><td className="pr-3">{p.phone ?? '—'}</td><td className="pr-3">{p.joined}</td>
                 <td className="pr-3">{p.visits}{p.last_visit ? <span className="text-xs text-gray-500"> · last {p.last_visit}</span> : ''}</td>
                 <td className="pr-3">{p.unpaid ? inr(p.unpaid) : '—'}</td>
-                <td className="text-right"><button className={p.active ? 'btn-danger' : 'btn-ghost'} onClick={() => toggle(p)}>{p.active ? 'Block sign-in' : 'Reactivate'}</button></td>
+                <td className="space-x-2 text-right"><button className="btn-ghost" onClick={() => setView(p.id)}>Details</button><button className={p.active ? 'btn-danger' : 'btn-ghost'} onClick={() => toggle(p)}>{p.active ? 'Block sign-in' : 'Reactivate'}</button></td>
               </tr>))}</tbody>
           </table>
         </div>
       )}
+      {adding && <RegisterPatient onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} />}
+      {view && <PatientSummary id={view} onClose={() => setView(null)} />}
     </section>
   )
 }

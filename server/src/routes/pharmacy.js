@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { query, one, tx } from '../db.js'
+import { allergyHits } from '../healthprofile.js'
 import { HttpError, wrap, auth, toId, apptCode } from '../util.js'
 import { notify, audit } from '../services.js'
 
@@ -90,7 +91,7 @@ r.get('/summary', wrap(async (_req, res) => {
 r.get('/queue', wrap(async (req, res) => {
   const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 60)
   const cons = await query(`
-    SELECT c.id, c.appointment_id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, pu.name AS patient_name, du.name AS doctor_name,
+    SELECT c.id, c.patient_id, c.appointment_id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, pu.name AS patient_name, du.name AS doctor_name,
            floor(extract(epoch from (now() - c.finalized_at)) / 3600)::int AS age_hours
     FROM consultations c JOIN appointments a ON a.id=c.appointment_id
     JOIN users pu ON pu.id=c.patient_id JOIN doctors d ON d.id=c.doctor_id JOIN users du ON du.id=d.user_id
@@ -103,7 +104,12 @@ r.get('/queue', wrap(async (req, res) => {
   if (!cons.length) return res.json([])
   const ids = cons.map((c) => Number(c.id)).join(',')
   const items = await query(`SELECT consultation_id, medicine, dosage, frequency, duration, instructions FROM prescription_items WHERE consultation_id IN (${ids}) ORDER BY id`)
-  res.json(cons.map((c) => ({ ...c, items: items.filter((i) => i.consultation_id === c.id) })))
+  const prof = await query(`SELECT user_id, allergies FROM patient_profiles WHERE user_id IN (${[...new Set(cons.map((c) => Number(c.patient_id)))].join(',')})`)
+  res.json(cons.map((c) => {
+    const its = items.filter((i) => i.consultation_id === c.id)
+    const allergies = prof.find((x) => x.user_id === c.patient_id)?.allergies ?? ''
+    return { ...c, items: its, allergies, allergy_alerts: allergyHits(allergies, its.map((i) => i.medicine)) }
+  }))
 }))
 
 // The pharmacy will not fill this prescription. It leaves the queue with a recorded reason; nothing is deleted.

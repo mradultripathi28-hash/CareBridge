@@ -312,6 +312,20 @@ export async function migrate() {
       user_id INT REFERENCES users(id),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    -- Patient demographics and health summary; vitals taken during a consultation.
+    CREATE TABLE IF NOT EXISTS patient_profiles (
+      user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      dob DATE, gender TEXT, blood_group TEXT,
+      address TEXT NOT NULL DEFAULT '',
+      emergency_name TEXT NOT NULL DEFAULT '', emergency_phone TEXT NOT NULL DEFAULT '',
+      allergies TEXT NOT NULL DEFAULT '', conditions TEXT NOT NULL DEFAULT '',
+      updated_by INT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS consultation_vitals (
+      consultation_id INT PRIMARY KEY REFERENCES consultations(id) ON DELETE CASCADE,
+      bp_sys INT, bp_dia INT, pulse INT, spo2 INT,
+      temp_c NUMERIC(4,1), weight_kg NUMERIC(5,1), height_cm NUMERIC(5,1)
+    );
     -- Two-step sign-in (authenticator app). The secret is stored encrypted; recovery codes only as hashes.
     CREATE TABLE IF NOT EXISTS user_mfa (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

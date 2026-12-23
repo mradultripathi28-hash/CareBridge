@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { query, one } from '../db.js'
 import { HttpError, wrap, auth } from '../util.js'
 import { audit, notify } from '../services.js'
+import { cleanProfile, getProfile, saveProfile } from '../healthprofile.js'
 
 // Patient home screen data and requests to the clinic.
 const r = Router()
@@ -47,6 +48,14 @@ r.post('/requests', wrap(async (req, res) => {
     if (/uniq_open_request|duplicate key/i.test(e.message)) throw new HttpError(409, 'You already have an open request of this kind')
     throw e
   }
+}))
+
+// The patient's own demographics and health summary (shown to their doctors during a visit).
+r.get('/health-profile', wrap(async (req, res) => { res.json(await getProfile(req.user.id)) }))
+r.put('/health-profile', wrap(async (req, res) => {
+  const saved = await saveProfile(req.user.id, cleanProfile(req.body), req.user.id)
+  await audit(req.user.id, 'write', 'health_profile', req.user.id)
+  res.json(saved)
 }))
 
 export default r

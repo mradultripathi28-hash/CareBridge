@@ -35,6 +35,20 @@ r.get('/stats', wrap(async (req, res) => {
   res.json(s)
 }))
 
+// The doctor's own public profile (what patients see when choosing a doctor). Fee and department stay with the admin.
+r.get('/profile', wrap(async (req, res) => {
+  res.json(await one(`SELECT d.speciality, d.bio, d.experience_years, d.fee, dep.name AS department FROM doctors d JOIN departments dep ON dep.id=d.department_id WHERE d.id=$1`, [req.doctorId]))
+}))
+r.put('/profile', wrap(async (req, res) => {
+  const speciality = String(req.body?.speciality ?? '').trim(), bio = String(req.body?.bio ?? '').trim(), years = Number(req.body?.experience_years ?? 0)
+  if (speciality.length > 100) throw new HttpError(400, 'Speciality is too long (max 100 characters)')
+  if (bio.length > 1000) throw new HttpError(400, 'Bio is too long (max 1000 characters)')
+  if (!Number.isInteger(years) || years < 0 || years > 70) throw new HttpError(400, 'Years of experience should be a whole number from 0 to 70')
+  const row = await one(`UPDATE doctors SET speciality=$1, bio=$2, experience_years=$3 WHERE id=$4 RETURNING speciality, bio, experience_years, fee`, [speciality, bio, years, req.doctorId])
+  await audit(req.user.id, 'write', 'doctor_profile', req.doctorId)
+  res.json(row)
+}))
+
 // The doctor's own patients (anyone with a non-cancelled appointment), newest visit first.
 r.get('/patients', wrap(async (req, res) => {
   const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 60)
