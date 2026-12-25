@@ -1,6 +1,7 @@
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, homeFor } from './auth.jsx'
 import NotificationBell from './NotificationBell.jsx'
+import { Icon } from './icons.jsx'
 import Assistant from './Assistant.jsx'
 import VideoRoom from './pages/VideoRoom.jsx'
 import Home from './pages/Home.jsx'
@@ -27,32 +28,27 @@ function RequireRole({ roles }) {
 function Layout() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
-  const link = ({ isActive }) => `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-white/20' : 'hover:bg-white/10'}`
+  const link = ({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-medium ${isActive ? 'bg-[#eef1f8] text-[#222933]' : 'text-gray-600 hover:bg-gray-100'}`
+  const cta = 'inline-flex items-center gap-2 rounded-full bg-[#222933] px-4 py-2 text-sm font-semibold text-white hover:bg-black'
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="skip-link">Skip to main content</a>
-      <header className="bg-brand-dark text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <Link to="/" className="text-lg font-extrabold tracking-wide">CareBridge</Link>
-          <nav className="flex flex-wrap items-center gap-1">
-            <NavLink to="/" end className={link}>Home</NavLink>
-            <NavLink to="/doctors" className={link}>Doctors</NavLink>
-            {(!user || user.role === 'patient') && <NavLink to="/book" className={link}>Book Appointment</NavLink>}
-            {user ? (
-              <>
-                <NavLink to={homeFor(user.role)} className={link}>Dashboard</NavLink>
-                <NotificationBell />
-                <span className="hidden px-2 text-sm text-white/70 sm:inline">{user.name}</span>
-                <button className="rounded-md bg-white/15 px-3 py-1.5 text-sm font-medium hover:bg-white/25"
-                  onClick={() => { logout(); nav('/') }}>Sign out</button>
-              </>
-            ) : (
-              <>
-                <NavLink to="/login" className={link}>Sign in</NavLink>
-                <Link to="/register" className="rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-brand-dark">Register</Link>
-              </>
-            )}
-          </nav>
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
+        <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-[#222933]"><span className="grid size-8 place-items-center rounded-lg bg-[#1d5fe0] text-white"><Icon name="plus" /></span>CareBridge</Link>
+        <nav className="flex flex-wrap items-center gap-1 rounded-3xl bg-white p-1 shadow-sm">
+          <NavLink to="/" end className={link}>Home</NavLink>
+          <NavLink to="/doctors" className={link}>Doctors</NavLink>
+          {(!user || user.role === 'patient') && <NavLink to="/book" className={link}>Book Appointment</NavLink>}
+          {user ? <NavLink to={homeFor(user.role)} className={link}>Dashboard</NavLink> : <NavLink to="/login" className={link}>Sign in</NavLink>}
+        </nav>
+        <div className="flex items-center gap-2">
+          {user ? (
+            <>
+              <NotificationBell />
+              <span className="hidden text-sm text-gray-600 sm:inline">{user.name}</span>
+              <button className={cta} onClick={() => { logout(); nav('/') }}>Sign out</button>
+            </>
+          ) : <Link to="/register" className={cta}>Register <span aria-hidden="true">↗</span></Link>}
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 focus:outline-none"><Outlet /></main>
