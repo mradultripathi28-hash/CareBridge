@@ -374,6 +374,15 @@ export async function migrate() {
     );
     CREATE INDEX IF NOT EXISTS message_outbox_provider_id ON message_outbox (provider_message_id) WHERE provider_message_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS message_outbox_status ON message_outbox (status, id DESC);
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id);
     CREATE TABLE IF NOT EXISTS payment_attempts (
       id SERIAL PRIMARY KEY,
       invoice_id INT NOT NULL REFERENCES invoices(id),

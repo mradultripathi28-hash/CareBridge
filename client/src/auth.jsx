@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { get, post, put, getToken, setToken, setUnauthorizedHandler } from './api.js'
+import { disablePush } from './push.js'
 
 const AuthCtx = createContext(null)
 export const useAuth = () => useContext(AuthCtx)
@@ -8,7 +9,10 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(!!getToken())
 
-  const logout = useCallback(() => { setToken(null); setUser(null) }, [])
+  const logout = useCallback(() => {
+    disablePush().catch(() => {})   // starts while the token is still set
+    setToken(null); setUser(null)
+  }, [])
 
   useEffect(() => {
     setUnauthorizedHandler(logout)

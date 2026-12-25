@@ -25,6 +25,13 @@ E-mail: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` (verified domain
 SMS: `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY`, `SMS_TEMPLATE_REMINDER`, `SMS_TEMPLATE_BILLING` (DLT-approved MSG91 template ids; variables `var1`, `var2` in order:
 reminder = doctor, time; billing = invoice number, amount). The server refuses to start if a selected provider is missing its keys.
 
+## Browser push
+Every in-app notification is also pushed to the devices where the user switched **Push on this device** on (dashboard account settings).
+It needs no third-party account: run `npm run vapid` in `server/`, then set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+Only the title is sent, so no names or results appear on a lock screen. Endpoints are limited to the Google, Mozilla, Apple and Microsoft push
+services, dead subscriptions are deleted, and signing out unsubscribes the device. Pushes are sent once, inline, with no retry.
+On iPhone, the site must first be added to the Home Screen; CareBridge has no web app manifest yet, so iPhone push is untested.
+
 ## Where it shows
 Patients: **Insurance & profile → Notifications**. Admins: **Messages** tab (status, attempts, reason, retry for failed notification messages; no addresses or text) and `GET /api/admin/messages`.
 API: `GET/PUT /api/notifications/preferences`, `POST /api/webhooks/resend`, `POST /api/admin/messages/:id/retry`.

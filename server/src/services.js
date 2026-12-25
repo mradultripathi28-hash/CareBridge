@@ -4,6 +4,7 @@ import { requestContext, auditIp } from './context.js'
 import { appendAudit } from './auditchain.js'
 import { dispatch, CATEGORY } from './messaging/outbox.js'
 import { emailConfigured } from './messaging/providers.js'
+import { sendPush } from './messaging/push.js'
 
 // ---- Notifications: always stored in-app; e-mail/SMS go through the outbox (src/messaging/outbox.js). ----
 // Transactional security e-mail (password reset / staff invite). The default implementation queues it through the
@@ -38,6 +39,7 @@ export async function notify(userId, type, title, body = '', opts = {}) {
   try {
     await query(`INSERT INTO notifications (user_id,type,title,body) VALUES ($1,$2,$3,$4)`, [userId, type, title, body])
     await dispatch({ userId, category: CATEGORY[type] ?? 'general', title, body, sms: opts.sms, dedupeKey: opts.dedupeKey })
+    await sendPush(userId, title)
   } catch (e) {
     // A notification failure must never break the user's action.
     console.error('notify failed:', e.message)

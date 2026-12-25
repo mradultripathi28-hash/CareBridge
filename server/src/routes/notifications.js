@@ -4,6 +4,7 @@ import { HttpError, wrap, auth } from '../util.js'
 import { getPrefs } from '../messaging/outbox.js'
 import { emailConfigured, smsConfigured, normalizePhone } from '../messaging/providers.js'
 import { audit } from '../services.js'
+import { pushPublicKey, validEndpoint } from '../messaging/push.js'
 
 const r = Router()
 r.use(auth())
@@ -44,6 +45,26 @@ r.put('/preferences', wrap(async (req, res) => {
   if (newConsent) await audit(req.user.id, 'consent_sms_granted', 'user', req.user.id)
   if (sms === false && cur.sms_enabled) await audit(req.user.id, 'consent_sms_revoked', 'user', req.user.id)
   res.json(await prefsView(req.user.id))
+}))
+
+// Browser push: the public key lets this browser subscribe; a subscription belongs to whoever is signed in on it.
+r.get('/push/key', (req, res) => res.json({ key: pushPublicKey() }))
+
+r.post('/push/subscribe', wrap(async (req, res) => {
+  if (!pushPublicKey()) throw new HttpError(409, 'Push notifications are not enabled on this site yet')
+  const { endpoint, keys } = req.body ?? {}
+  const token = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{10,200}={0,2}$/.test(v)
+  if (typeof endpoint !== 'string' || !validEndpoint(endpoint) || !token(keys?.p256dh) || !token(keys?.auth)) throw new HttpError(400, 'Unsupported push subscription')
+  await query(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1,$2,$3,$4)
+               ON CONFLICT (endpoint) DO UPDATE SET user_id=$1, p256dh=$3, auth=$4`, [req.user.id, endpoint, keys.p256dh, keys.auth])
+  // keep the newest ten devices per person
+  await query(`DELETE FROM push_subscriptions WHERE user_id=$1 AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id=$1 ORDER BY id DESC LIMIT 10)`, [req.user.id])
+  res.status(201).json({ ok: true })
+}))
+
+r.post('/push/unsubscribe', wrap(async (req, res) => {
+  await query('DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2', [String(req.body?.endpoint ?? ''), req.user.id])
+  res.json({ ok: true })
 }))
 
 r.post('/read-all', wrap(async (req, res) => {

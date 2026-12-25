@@ -1,3 +1,4 @@
+import { pushSupported, pushState, enablePush, disablePush } from '../push.js'
 import { useEffect, useState } from 'react'
 import { TwoStep } from './TwoStep.jsx'
 import { HealthProfile } from './HealthProfile.jsx'
@@ -141,6 +142,28 @@ function PasswordForm() {
   )
 }
 
+function PushToggle() {
+  const [state, setState] = useState(null)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { pushState().then(setState).catch(() => setState({ key: null, on: false })) }, [])
+  const supported = pushSupported()
+  const toggle = async (on) => {
+    setMsg(''); setBusy(true)
+    try { await (on ? enablePush(state.key) : disablePush()); setState(await pushState()) }
+    catch (e) { setMsg(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <label className="flex items-start gap-3 py-2 text-sm">
+      <input type="checkbox" role="switch" className="switch" checked={Boolean(state?.on)} disabled={busy || !state?.key || !supported} onChange={(e) => toggle(e.target.checked)} />
+      <span><b>Push on this device</b>{state && !state.key && <span className="ml-2 text-xs text-amber-700">not enabled on this site yet</span>}
+        <span className="block text-gray-500">A pop-up from your browser when something changes, even if CareBridge is closed. It shows only a short title; details stay in the app.</span>
+        {!supported && <span className="block text-amber-700">This browser does not support push. On iPhone, add CareBridge to the Home Screen first.</span>}
+        {msg && <span className="block text-red-700" role="alert">{msg}</span>}</span>
+    </label>
+  )
+}
+
 export function NotificationPrefs() {
   const { data, error, loading, reload } = useFetch('/notifications/preferences')
   const [msg, setMsg] = useState('')
@@ -155,6 +178,7 @@ export function NotificationPrefs() {
       <h2 className="mb-1 font-semibold text-brand-dark">Notifications</h2>
       <p className="mb-3 text-sm text-gray-600">Appointment reminders and payment receipts always appear in the app. Choose where else you want them.</p>
       <ErrorMsg>{msg}</ErrorMsg>
+      <PushToggle />
       <label className="flex items-start gap-3 py-2 text-sm">
         <input type="checkbox" role="switch" className="switch" checked={data.email} disabled={busy || Boolean(data.emailSuppressed)} onChange={(e) => save({ email: e.target.checked })} />
         <span><b>E-mail</b>{!data.emailAvailable && <span className="ml-2 text-xs text-amber-700">not enabled on this site yet</span>}

@@ -21,22 +21,22 @@ function Shell({ title, children, footer }) {
 function Stethoscope() {
   return (
     <svg viewBox="0 0 280 250" className="mx-auto w-full max-w-72" aria-hidden="true">
-      <path d="M20 170v34c0 22 54 40 120 40s120-18 120-40v-34z" fill="#646cc0" />
-      <ellipse cx="140" cy="170" rx="120" ry="40" fill="#c9d0f8" />
-      <ellipse cx="146" cy="176" rx="62" ry="9" fill="#aab3ea" />
-      <g fill="none" stroke="#2b2f52" strokeWidth="9" strokeLinecap="round">
+      <path d="M20 170v34c0 22 54 40 120 40s120-18 120-40v-34z" fill="#354b60" />
+      <ellipse cx="140" cy="170" rx="120" ry="40" fill="#dbe8ef" />
+      <ellipse cx="146" cy="176" rx="62" ry="9" fill="#94b0c4" />
+      <g fill="none" stroke="#101820" strokeWidth="9" strokeLinecap="round">
         <path d="M86 24c-12 4-14 16-12 34 3 30 14 46 36 46s33-16 36-46c2-18 0-30-12-34" />
         <path d="M110 104v30c0 22 14 34 30 30s18-24 30-44c8-13 18-18 28-16" />
       </g>
-      <g fill="#2b2f52"><rect x="80" y="14" width="14" height="18" rx="6" /><rect x="126" y="14" width="14" height="18" rx="6" /></g>
-      <circle cx="204" cy="126" r="27" fill="#2b2f52" /><circle cx="204" cy="126" r="15" fill="#3b5bd9" /><circle cx="204" cy="126" r="6" fill="#1b1f3f" />
+      <g fill="#101820"><rect x="80" y="14" width="14" height="18" rx="6" /><rect x="126" y="14" width="14" height="18" rx="6" /></g>
+      <circle cx="204" cy="126" r="27" fill="#101820" /><circle cx="204" cy="126" r="15" fill="#7394ac" /><circle cx="204" cy="126" r="6" fill="#101820" />
     </svg>
   )
 }
 
-const line = 'w-full border-b border-gray-200 bg-transparent px-1 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#5661b8]'
+const line = 'w-full border-b border-gray-200 bg-transparent px-1 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#354b60]'
 
-const submitBtn = 'w-full rounded-lg bg-[#5661b8] py-2.5 text-sm font-bold tracking-wide text-white transition hover:bg-[#474fa0] disabled:opacity-50'
+const submitBtn = 'w-full rounded-lg bg-[#354b60] py-2.5 text-sm font-bold tracking-wide text-white transition hover:bg-[#101820] disabled:opacity-50'
 
 function PasswordInput({ label = 'Password', ...props }) {
   const [show, setShow] = useState(false)
@@ -55,12 +55,12 @@ function PasswordInput({ label = 'Password', ...props }) {
 
 function AuthCard({ page, heading, tagline, footer, children }) {
   return (
-    <div className="rounded-3xl bg-[#b4b9ce] px-3 py-6 sm:px-8">
+    <div className="rounded-3xl bg-[radial-gradient(60%_80%_at_0%_40%,rgba(184,208,222,0.5),transparent_70%),linear-gradient(120deg,#354b60,#101820_60%)] px-3 py-6 sm:px-8">
       <h1 className="mb-5 text-center text-4xl text-white drop-shadow-md">{page}</h1>
-      <div className="mx-auto grid max-w-3xl overflow-hidden rounded-3xl bg-[#bcc4f2] shadow-xl md:grid-cols-[2fr_3fr]">
+      <div className="mx-auto grid max-w-3xl overflow-hidden rounded-3xl bg-[#b8d0de] shadow-xl md:grid-cols-[2fr_3fr]">
         <div className="hidden flex-col justify-between gap-6 p-6 md:flex">
-          <span className="grid size-10 place-items-center rounded-full bg-white text-xl font-bold text-[#5661b8]" aria-hidden="true">+</span>
-          <p className="text-lg leading-relaxed text-[#232a5c]">{tagline}</p>
+          <span className="grid size-10 place-items-center rounded-full bg-white text-xl font-bold text-[#354b60]" aria-hidden="true">+</span>
+          <p className="text-lg leading-relaxed text-[#101820]">{tagline}</p>
           <Stethoscope />
         </div>
         <div className="flex flex-col justify-center rounded-3xl bg-white px-6 py-10 sm:px-12">
