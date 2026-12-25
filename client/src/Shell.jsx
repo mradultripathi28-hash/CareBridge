@@ -39,7 +39,7 @@ export function Shell({ groups, tab, onTab, title, actions, onSearch, children }
       <a href="#main" className="skip-link">Skip to main content</a>
       {open && <button className="fixed inset-0 z-20 bg-black/30 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col overflow-y-auto border-r border-gray-200 bg-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full max-lg:invisible'}`}>
-        <Link to="/" className="flex items-center gap-2 px-5 py-4 text-lg font-extrabold text-brand-dark"><span className="grid size-7 place-items-center rounded-lg bg-brand text-white"><Icon name="plus" /></span>CareBridge</Link>
+        <Link to="/" className="flex items-center gap-2 px-5 py-4 text-lg font-extrabold text-brand-dark"><img src="/logo-mark.svg" alt="" className="size-7" /><span>Care<span className="text-[#1d5fe0]">Bridge</span></span></Link>
         <div className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-gray-200 p-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">{user.name.slice(0, 1).toUpperCase()}</span>
           <span className="min-w-0"><span className="block truncate text-sm font-semibold">{user.name}</span><span className="block text-xs text-gray-500">{ROLE[user.role]}</span></span>

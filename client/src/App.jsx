@@ -1,7 +1,6 @@
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, homeFor } from './auth.jsx'
 import NotificationBell from './NotificationBell.jsx'
-import { Icon } from './icons.jsx'
 import Assistant from './Assistant.jsx'
 import VideoRoom from './pages/VideoRoom.jsx'
 import Home from './pages/Home.jsx'
@@ -34,7 +33,7 @@ function Layout() {
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="skip-link">Skip to main content</a>
       <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
-        <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-[#222933]"><span className="grid size-8 place-items-center rounded-lg bg-[#1d5fe0] text-white"><Icon name="plus" /></span>CareBridge</Link>
+        <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-[#222933]"><img src="/logo-mark.svg" alt="" className="size-8" /><span>Care<span className="text-[#1d5fe0]">Bridge</span></span></Link>
         <nav className="flex flex-wrap items-center gap-1 rounded-3xl bg-white p-1 shadow-sm">
           <NavLink to="/" end className={link}>Home</NavLink>
           <NavLink to="/doctors" className={link}>Doctors</NavLink>
