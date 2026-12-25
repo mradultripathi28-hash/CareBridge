@@ -34,7 +34,6 @@ function Stethoscope() {
 }
 
 const line = 'w-full border-b border-gray-200 bg-transparent px-1 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#5661b8]'
-const serif = { fontFamily: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif' }
 
 const submitBtn = 'w-full rounded-lg bg-[#5661b8] py-2.5 text-sm font-bold tracking-wide text-white transition hover:bg-[#474fa0] disabled:opacity-50'
 
@@ -58,11 +57,11 @@ function PasswordInput({ label = 'Password', ...props }) {
 function AuthCard({ page, heading, tagline, footer, children }) {
   return (
     <div className="rounded-3xl bg-[#b4b9ce] px-3 py-6 sm:px-8">
-      <h1 className="mb-5 text-center text-4xl text-white drop-shadow-md" style={serif}>{page}</h1>
+      <h1 className="mb-5 text-center text-4xl text-white drop-shadow-md">{page}</h1>
       <div className="mx-auto grid max-w-3xl overflow-hidden rounded-3xl bg-[#bcc4f2] shadow-xl md:grid-cols-[2fr_3fr]">
         <div className="hidden flex-col justify-between gap-6 p-6 md:flex">
           <span className="grid size-10 place-items-center rounded-full bg-white text-xl font-bold text-[#5661b8]" aria-hidden="true">+</span>
-          <p className="text-lg leading-relaxed text-[#232a5c]" style={serif}>{tagline}</p>
+          <p className="text-lg leading-relaxed text-[#232a5c]">{tagline}</p>
           <Stethoscope />
         </div>
         <div className="flex flex-col justify-center rounded-3xl bg-white px-6 py-10 sm:px-12">

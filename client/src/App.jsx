@@ -27,14 +27,15 @@ function RequireRole({ roles }) {
 function Layout() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
-  const link = ({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-medium ${isActive ? 'bg-[#eef1f8] text-[#222933]' : 'text-gray-600 hover:bg-gray-100'}`
-  const cta = 'inline-flex items-center gap-2 rounded-full bg-[#222933] px-4 py-2 text-sm font-semibold text-white hover:bg-black'
+  const link = ({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-medium ${isActive ? 'bg-[#F0F5F7] text-[#101820]' : 'text-[#4b5b69] hover:text-[#101820]'}`
+  const cta = 'inline-flex items-center gap-2 rounded-full bg-[#101820] px-4 py-2 text-sm font-semibold text-white hover:bg-[#354B60]'
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="public-theme flex min-h-screen flex-col bg-[#F0F5F7]">
       <a href="#main" className="skip-link">Skip to main content</a>
-      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[2rem] border border-[#dbe6ec] bg-white/80 py-2 pr-2 pl-5 backdrop-blur">
         <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-[#222933]"><img src="/logo-mark.svg" alt="" className="h-6 w-auto" /><span className="text-[#0b2a5b]">CareBridge</span></Link>
-        <nav className="flex flex-wrap items-center gap-1 rounded-3xl bg-white p-1 shadow-sm">
+        <nav className="flex flex-wrap items-center gap-1">
           <NavLink to="/" end className={link}>Home</NavLink>
           <NavLink to="/doctors" className={link}>Doctors</NavLink>
           {(!user || user.role === 'patient') && <NavLink to="/book" className={link}>Book Appointment</NavLink>}
@@ -50,6 +51,7 @@ function Layout() {
           ) : <Link to="/register" className={cta}>Register <span aria-hidden="true">↗</span></Link>}
         </div>
       </header>
+      </div>
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 focus:outline-none"><Outlet /></main>
       <footer className="border-t border-gray-200 py-5 text-center text-xs text-gray-500">
         CareBridge — In an emergency, call 112 or your local emergency number. · <Link className="underline" to="/privacy">Privacy notice</Link>

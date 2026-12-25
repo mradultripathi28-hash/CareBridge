@@ -4,7 +4,7 @@
   --color-brand: #3b43b8;
   --color-brand-dark: #232a7a;
   --color-brand-soft: #eef0fb;
-  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter Variable", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 body { @apply bg-[#f7f8fc] text-gray-800; }
@@ -23,3 +23,10 @@ body { @apply bg-[#f7f8fc] text-gray-800; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 .skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; background: #fff; color: #232a7a; padding: .5rem 1rem; font-weight: 600; }
 .skip-link:focus { left: .5rem; top: .5rem; }
+
+/* Gentle entrance for landing page panels; switched off by the reduced-motion rule above. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.rise { animation: rise 0.6s cubic-bezier(.2,.7,.2,1) both; }
+
+/* Public pages use the slate palette; dashboards keep the app theme. */
+.public-theme { --color-brand: #354b60; --color-brand-dark: #101820; --color-brand-soft: #e7eff3; }
