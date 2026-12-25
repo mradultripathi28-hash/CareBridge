@@ -1,3 +1,4 @@
+import 'express' // hosts such as Vercel recognise the server entry file by this import
 import { assertConfig, isProd } from './config.js'
 assertConfig()
 const { createApp } = await import('./app.js')
