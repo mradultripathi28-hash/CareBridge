@@ -17,10 +17,10 @@ Messages carry short text only (SMS: DLT template variables). The outbox stores 
 - Message outbox, payment attempts and webhook event tables: kept (no purge yet).
 
 ## Encryption
-In transit: TLS at the host/proxy (the app sets HSTS in production). At rest: relies on the database host (Neon/Postgres disk encryption) and the file volume; the application does **not** add field-level encryption. Backups made with `scripts/backup.sh` are not encrypted by the script.
+In transit: TLS at the host/proxy (the app sets HSTS in production). At rest: relies on the database host (Supabase/Postgres disk encryption) and the file volume; the application does **not** add field-level encryption. Backups made with `scripts/backup.sh` are not encrypted by the script.
 
 ## Processors the deployment may involve
-Hosting (Vercel/VM), database (Neon or self-hosted Postgres), Razorpay, Resend, MSG91, Redis host. Each needs a data processing agreement and a check on where data is stored. Health data going to e-mail/SMS providers is minimized but still personal data.
+Hosting (Vercel/VM), database (Supabase or self-hosted Postgres), Razorpay, Resend, MSG91, Redis host. Each needs a data processing agreement and a check on where data is stored. Health data going to e-mail/SMS providers is minimized but still personal data.
 
 ## Before real patients
 Privacy notice and consent wording, retention schedule, breach procedure (see `INCIDENT_RESPONSE.md`), processor agreements, and an independent review. Use test data only in development and CI; the demo accounts are for development.

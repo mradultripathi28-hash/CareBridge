@@ -2,6 +2,7 @@
 //  - DATABASE_URL set  -> hosted PostgreSQL through a `pg` Pool (use this in production)
 //  - otherwise         -> PGlite, an embedded PostgreSQL for development and tests
 import { mkdirSync } from 'node:fs'
+import { connectionConfig } from './dbconn.js'
 
 const url = process.env.DATABASE_URL
 let backend
@@ -11,26 +12,28 @@ if (url) {
   pg.types.setTypeParser(20, Number)      // int8 (count(*), bigint) as number, like PGlite
   pg.types.setTypeParser(1700, Number)    // numeric (sum, avg)
   const pool = new pg.Pool({
-    connectionString: url,
+    ...connectionConfig(),
     max: Number(process.env.DB_POOL_MAX ?? 10),
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
-    ssl: process.env.DB_SSL === '1' ? { rejectUnauthorized: process.env.DB_SSL_INSECURE !== '1' } : undefined,
   })
   pool.on('error', (e) => console.error('idle database client error:', e.message))
   backend = {
     kind: 'pg',
     exec: (sql) => pool.query(sql),
-    // Schema setup under a cluster-wide lock: on serverless several instances can start at once.
+    // Schema setup under a cluster-wide lock: on serverless several instances can start at once. The lock is tied to
+    // the transaction, so it also works through a transaction-mode pooler (Supabase port 6543, PgBouncer).
     async execExclusive(sql) {
       const c = await pool.connect()
       try {
-        await c.query('SELECT pg_advisory_lock(727274)')
+        await c.query('BEGIN')
+        await c.query('SELECT pg_advisory_xact_lock(727274)')
         await c.query(sql)
-      } finally {
-        await c.query('SELECT pg_advisory_unlock(727274)').catch(() => {})
-        c.release()
-      }
+        await c.query('COMMIT')
+      } catch (e) {
+        await c.query('ROLLBACK').catch(() => {})
+        throw e
+      } finally { c.release() }
     },
     query: async (sql, params) => (await pool.query(sql, params)).rows,
     async tx(fn) {
@@ -479,5 +482,17 @@ export async function migrate() {
       uploaded_by INT REFERENCES users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    -- Hosted platforms such as Supabase can publish tables of the public schema through their own web API.
+    -- Row level security with no policies closes that door; the app connects as the table owner, which is not affected.
+    -- Keep this block last so that it covers every table created above.
+    DO $$
+    DECLARE t record;
+    BEGIN
+      FOR t IN SELECT schemaname, tablename FROM pg_tables
+               WHERE schemaname = current_schema() AND tableowner = current_user AND NOT rowsecurity
+      LOOP
+        EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', t.schemaname, t.tablename);
+      END LOOP;
+    END $$;
   `)
 }

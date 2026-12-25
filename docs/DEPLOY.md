@@ -69,7 +69,7 @@ If you upgraded from a version that kept lab files in the database: `docker comp
 | `ALLOW_MOCK_PAYMENTS` | `1` allows the mock payment provider (staging only) |
 | `WEB_PORT` | host port for the web container |
 | `JITSI_DOMAIN` | video server (default `meet.jit.si`). If you change it, also change it in `client/security-headers.conf` |
-| `DB_SSL`, `DB_POOL_MAX` | for an external managed Postgres: remove the `db` service and set `DATABASE_URL` yourself |
+| `DB_SSL`, `DB_POOL_MAX` | for an external managed Postgres: remove the `db` service and set `DATABASE_URL` yourself (Supabase: see SUPABASE.md) |
 | `REQUEST_LOG`, `NOTIFY_LOG` | JSON request logs (on in compose); `NOTIFY_LOG=1` prints emails to the log: do not use in production |
 
 ## Not included

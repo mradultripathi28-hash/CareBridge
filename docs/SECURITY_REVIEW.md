@@ -21,7 +21,7 @@ statement of legal compliance (DPDP Act 2023, IT Act, ABDM/NHA rules, Telemedici
 | Dependencies | `npm audit --omit=dev` in CI (high/critical fail the build) | No automated update PRs |
 | Transport/headers | HSTS in production, `X-Frame-Options`, `nosniff`, `no-referrer`, no-store | TLS is the host's job |
 | Video | Random room id shown only to the appointment's two users in a time window | Public Jitsi: anyone with the id can join; no JWT |
-| Backups | `scripts/backup.sh` / `restore.sh` for Postgres (compose) | Never run in a real restore drill; no encryption of backup files; not applicable to Neon, which has its own point-in-time restore |
+| Backups | `scripts/backup.sh` / `restore.sh` for Postgres (compose) | Never run in a real restore drill; no encryption of backup files; on Supabase, backups depend on the plan and have not been restore-tested |
 
 ## Top risks to fix before real patients
 1. Make the video room authenticated (self-hosted Jitsi with JWT).

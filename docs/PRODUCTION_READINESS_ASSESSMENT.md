@@ -32,7 +32,7 @@ Written by the developers from the repository state at the commit that adds this
 2. **Video is not secure.** Do not offer video consultations with real patients on public Jitsi.
 3. **Run the providers for real** in their test modes: Razorpay (order, pay, webhook, refund path), Resend (send, bounce, webhook signature), MSG91 (template and Flow request). Fix whatever the real responses show.
 4. **Independent security test** (penetration test) and a review of the items in `SECURITY_REVIEW.md`: no MFA, token in `localStorage`, no CSP on the Vercel web app, no malware scan on uploads.
-5. **Database hardening:** a database role for the app that cannot change `audit_log`; encrypted, tested backups and a real **restore drill**; confirm Neon region and retention meet your obligations.
+5. **Database hardening:** a database role for the app that cannot change `audit_log`; encrypted, tested backups and a real **restore drill**; confirm the Supabase region, backups and retention meet your obligations.
 6. **Operations:** error monitoring and alerting, a named owner for incidents (`INCIDENT_RESPONSE.md`), secrets set only in the host's settings, `JWT_SECRET` and `CRON_SECRET` generated, demo accounts removed.
 
 ## Strongly recommended

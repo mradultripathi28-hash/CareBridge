@@ -24,8 +24,9 @@ try {
   for (const tk of [patient, doctor, pharm]) assert.equal((await call('GET', '/admin/attention', null, tk)).status, 403)
   const zero = (await call('GET', '/admin/attention', null, admin)).body
   assert.equal(zero.requests, 0); assert.equal(zero.appointments_pending, 0); assert.equal(zero.lab_waiting, 0)
-  const s = (await call('GET', `/doctors/${me}/slots?date=${addDays(3)}`)).body.find((x) => x.available)
-  const ap = (await call('POST', '/appointments', { doctorId: me, date: addDays(3), time: s.time }, patient)).body
+  let day, s                                                                                   // first day from +3 with a free slot (not every day is a clinic day)
+  for (let i = 3; i < 3+14 && !s; i++) { day = addDays(i); s = (await call('GET', `/doctors/${me}/slots?date=${day}`)).body.find((x) => x.available) }
+  const ap = (await call('POST', '/appointments', { doctorId: me, date: day, time: s.time }, patient)).body
   await call('POST', '/lab', { appointmentId: ap.id, testName: 'CBC' }, doctor)
   await call('POST', '/patient/requests', { kind: 'correction', detail: 'Spelling of my name is wrong' }, patient)
   let a = (await call('GET', '/admin/attention', null, admin)).body

@@ -42,8 +42,9 @@ try {
   t('patients keep their own demographics and allergies, validated, audited; other roles cannot use the endpoint')
 
   // ---- EMR: vitals, patient banner, allergy warning data ----
-  const s = (await call('GET', `/doctors/${me}/slots?date=${addDays(2)}`)).body.find((x) => x.available)
-  const ap = (await call('POST', '/appointments', { doctorId: me, date: addDays(2), time: s.time }, patient)).body
+  let day, s                                                                                   // first day from +2 with a free slot (not every day is a clinic day)
+  for (let i = 2; i < 2+14 && !s; i++) { day = addDays(i); s = (await call('GET', `/doctors/${me}/slots?date=${day}`)).body.find((x) => x.available) }
+  const ap = (await call('POST', '/appointments', { doctorId: me, date: day, time: s.time }, patient)).body
   await call('PATCH', `/appointments/${ap.id}/status`, { status: 'confirmed' }, doctor); await call('PATCH', `/appointments/${ap.id}/status`, { status: 'checked-in' }, doctor)
   const info = await call('GET', `/records/appointment/${ap.id}/patient`, null, doctor)
   assert.equal(info.status, 200); assert.equal(info.body.profile.allergies, 'Penicillin, peanuts'); assert.equal(info.body.last_vitals, null)
