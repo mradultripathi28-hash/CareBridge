@@ -54,6 +54,52 @@ r.get('/attention', wrap(async (_req, res) => {
   res.json(s)
 }))
 
+// Figures behind the overview charts. `month` picks the calendar month, `period` the "popular doctors" window.
+r.get('/dashboard', wrap(async (req, res) => {
+  const t = todayStr()
+  const month = String(req.query.month ?? t.slice(0, 7))
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, 'month must look like 2026-05')
+  const days = req.query.period === 'month' ? 30 : 7
+  const shift = (n) => { const d = new Date(t + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  const last14 = Array.from({ length: 14 }, (_, i) => shift(i - 13))
+
+  // one value per day for the last 14 days; the card shows the latest 7 against the 7 before
+  const card = async (sql, total) => {
+    const rows = await query(sql, [last14[0], t])
+    const all = last14.map((d) => Number(rows.find((x) => x.d === d)?.n ?? 0))
+    const sum = (a) => a.reduce((x, y) => x + y, 0)
+    const now = sum(all.slice(7)), before = sum(all.slice(0, 7))
+    return { total: total ?? now, recent: now, change: before ? Math.round(((now - before) / before) * 100) : null, series: all.slice(7) }
+  }
+  const count = async (sql) => Number((await one(sql)).n)
+  const cards = {
+    doctors: await card(`SELECT to_char(u.created_at,'YYYY-MM-DD') AS d, count(*)::int AS n FROM doctors x JOIN users u ON u.id=x.user_id
+      WHERE u.created_at::date BETWEEN $1 AND $2 GROUP BY 1`, await count('SELECT count(*)::int AS n FROM doctors WHERE active')),
+    patients: await card(`SELECT to_char(created_at,'YYYY-MM-DD') AS d, count(*)::int AS n FROM users WHERE role='patient' AND created_at::date BETWEEN $1 AND $2 GROUP BY 1`,
+      await count(`SELECT count(*)::int AS n FROM users WHERE role='patient'`)),
+    appointments: await card(`SELECT to_char(date,'YYYY-MM-DD') AS d, count(*)::int AS n FROM appointments WHERE status<>'cancelled' AND date BETWEEN $1 AND $2 GROUP BY 1`),
+    revenue: await card(`SELECT to_char(i.paid_at,'YYYY-MM-DD') AS d, sum(ii.amount)::int AS n FROM invoices i JOIN invoice_items ii ON ii.invoice_id=i.id
+      WHERE i.status='paid' AND i.paid_at::date BETWEEN $1 AND $2 GROUP BY 1`),
+  }
+
+  // last 12 months of appointments by outcome
+  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(t.slice(0, 7) + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - (11 - i)); return d.toISOString().slice(0, 7) })
+  const by = await query(`SELECT to_char(date,'YYYY-MM') AS m,
+      count(*) FILTER (WHERE status='completed')::int AS completed,
+      count(*) FILTER (WHERE status IN ('pending','confirmed','checked-in'))::int AS upcoming,
+      count(*) FILTER (WHERE status='cancelled')::int AS cancelled
+    FROM appointments WHERE date >= $1 GROUP BY 1`, [months[0] + '-01'])
+  const monthly = months.map((m) => { const x = by.find((y) => y.m === m); return { month: m, completed: x?.completed ?? 0, upcoming: x?.upcoming ?? 0, cancelled: x?.cancelled ?? 0 } })
+
+  const popular = await query(`SELECT d.id, u.name, d.speciality, dep.name AS department, count(a.id)::int AS bookings
+    FROM appointments a JOIN doctors d ON d.id=a.doctor_id JOIN users u ON u.id=d.user_id JOIN departments dep ON dep.id=d.department_id
+    WHERE a.status<>'cancelled' AND a.created_at::date >= $1 GROUP BY d.id, u.name, d.speciality, dep.name ORDER BY bookings DESC, u.name LIMIT 3`, [shift(1 - days)])
+
+  const cal = await query(`SELECT to_char(date,'YYYY-MM-DD') AS d, count(*)::int AS n FROM appointments
+    WHERE status<>'cancelled' AND to_char(date,'YYYY-MM') = $1 GROUP BY 1`, [month])
+  res.json({ today: t, month, cards, monthly, popular, calendar: Object.fromEntries(cal.map((x) => [x.d, x.n])) })
+}))
+
 r.get('/appointments', wrap(async (req, res) => {
   const { date, status } = req.query
   const where = [], p = []

@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react'
+import { Shell, useTab } from '../Shell.jsx'
 import { DoctorProfile } from './HealthProfile.jsx'
 import { Link } from 'react-router-dom'
 import { get, patch, put, post, del, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { useFetch, Loading, ErrorMsg, StatusBadge, Stat, Tabs, fmtDate, fmtTime, todayISO, DAYS } from '../ui.jsx'
+import { useFetch, Loading, ErrorMsg, StatusBadge, Stat, fmtDate, fmtTime, todayISO, DAYS } from '../ui.jsx'
 import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 import { ConsultationModal, HistoryModal } from './Consultation.jsx'
 
 // Completing a visit happens by finalizing the consultation, not by a status button.
 const NEXT = { pending: [['confirmed', 'Confirm']], confirmed: [['checked-in', 'Check in']], 'checked-in': [] }
 
+const NAV = [
+  ['Main menu', [['schedule', 'Appointments', 'calendar'], ['patients', 'My patients', 'users'], ['followups', 'Follow-ups', 'clock'], ['labs', 'Lab requests', 'flask']]],
+  ['My practice', [['availability', 'Availability & time off', 'clock'], ['account', 'Account', 'user']]],
+]
+
 export default function DoctorDashboard() {
   const { user } = useAuth()
   const [date, setDate] = useState(todayISO())
-  const [tab, setTab] = useState('schedule')
+  const [tab, setTab] = useTab(NAV.flatMap(([, i]) => i.map(([k]) => k)))
   const [view, setView] = useState('day')
   const stats = useFetch('/doctor/stats')
   const endDate = (() => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10) })()
@@ -34,9 +40,9 @@ export default function DoctorDashboard() {
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-brand-dark">{user.name}</h1>
-      {stats.data && (
+    <Shell tab={tab} onTab={setTab} title={tab === 'schedule' ? 'Doctor dashboard' : NAV.flatMap(([, i]) => i).find(([k]) => k === tab)[1]}
+      groups={NAV}>
+      {tab === 'schedule' && stats.data && (
         <div className="grid gap-4 sm:grid-cols-4">
           <Stat label="Today's appointments" value={stats.data.today} />
           <Stat label="Completed today" value={stats.data.completed_today} />
@@ -44,7 +50,6 @@ export default function DoctorDashboard() {
           <Stat label="Patients seen / booked" value={stats.data.patients} />
         </div>
       )}
-      <Tabs value={tab} onChange={setTab} tabs={[['schedule', 'Appointments'], ['patients', 'My patients'], ['followups', 'Follow-ups'], ['labs', 'Lab requests'], ['availability', 'Availability & time off'], ['account', 'Account']]} />
 
       {tab === 'schedule' ? (
         <section className="card">
@@ -83,7 +88,7 @@ export default function DoctorDashboard() {
       ) : tab === 'labs' ? <DoctorLabs /> : tab === 'patients' ? <MyPatients onHistory={setHistory} /> : tab === 'followups' ? <FollowUps onHistory={setHistory} /> : tab === 'account' ? <><DoctorProfile /><NotificationPrefs /><ChangePassword /></> : <><Availability /><TimeOff /></>}
       {consult && <ConsultationModal appt={consult} onClose={() => setConsult(null)} onDone={() => { setConsult(null); appts.reload(); stats.reload() }} />}
       {history && <HistoryModal appt={history} onClose={() => setHistory(null)} />}
-    </div>
+    </Shell>
   )
 }
 

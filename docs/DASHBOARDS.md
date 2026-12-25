@@ -42,3 +42,9 @@
 
 ## Two-step sign-in (all roles)
 Added to every dashboard's Account tab, plus `/security`. See `MFA.md`.
+
+## Layout
+
+All five dashboards share one shell (`client/src/Shell.jsx`): a sidebar of sections (a drawer on small screens), a top bar with section search, notifications and sign-out, and the open section kept in the address as `?tab=`.
+
+The admin overview reads `GET /admin/dashboard?month=YYYY-MM&period=week|month`: weekly cards with the change against the week before (omitted when there was nothing to compare with), 12 months of appointment outcomes, per-day calendar counts and the most-booked doctors. All figures come from stored rows.

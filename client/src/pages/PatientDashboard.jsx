@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Shell, useTab } from '../Shell.jsx'
+import { Link } from 'react-router-dom'
 import { patch, download } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { useFetch, Loading, ErrorMsg, StatusBadge, Modal, SlotPicker, Tabs, fmtDate, fmtTime, todayISO, inr, Stat } from '../ui.jsx'
+import { useFetch, Loading, ErrorMsg, StatusBadge, Modal, SlotPicker, fmtDate, fmtTime, todayISO, inr, Stat } from '../ui.jsx'
 import { Records, Labs, Billing, Transactions } from './PatientTabs.jsx'
 import { InsuranceProfile } from './InsuranceProfile.jsx'
 
@@ -27,15 +28,18 @@ function Row({ a, onCancel, onResched }) {
   )
 }
 
+const NAV = [
+  ['Main menu', [['overview', 'Dashboard', 'grid'], ['appointments', 'Appointments', 'calendar']]],
+  ['My health', [['records', 'Medical records', 'file'], ['labs', 'Lab reports', 'flask']]],
+  ['Money & account', [['billing', 'Billing', 'money'], ['payments', 'Payment history', 'list'], ['insurance', 'Insurance & profile', 'shield']]],
+]
+const ALL = NAV.flatMap(([, i]) => i)
+
 export default function PatientDashboard() {
-  const TABS = ['overview', 'appointments', 'records', 'labs', 'billing', 'payments', 'insurance']
-  const [params, setParams] = useSearchParams()
-  const asked = params.get('tab')
-  const tab = TABS.includes(asked) ? asked : 'overview'
-  const setTab = (k) => setParams({ tab: k }, { replace: true })
+  const [tab, setTab] = useTab(ALL.map(([k]) => k))
   return (
-    <div className="space-y-6">
-      <Tabs value={tab} onChange={setTab} tabs={[['overview', 'Overview'], ['appointments', 'Appointments'], ['records', 'Medical records'], ['labs', 'Lab reports'], ['billing', 'Billing'], ['payments', 'Payment history'], ['insurance', 'Insurance & profile']]} />
+    <Shell groups={NAV} tab={tab} onTab={setTab} title={tab === 'overview' ? 'Patient dashboard' : ALL.find(([k]) => k === tab)[1]}
+      actions={<Link to="/book" className="btn">+ Book appointment</Link>}>
       {tab === 'overview' && <Overview go={setTab} />}
       {tab === 'insurance' && <InsuranceProfile />}
       {tab === 'appointments' && <Appointments />}
@@ -43,7 +47,7 @@ export default function PatientDashboard() {
       {tab === 'labs' && <Labs />}
       {tab === 'billing' && <Billing />}
       {tab === 'payments' && <Transactions />}
-    </div>
+    </Shell>
   )
 }
 
@@ -66,10 +70,7 @@ function Appointments() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold text-brand-dark">Hello, {user.name.split(' ')[0]}</h1>
-        <Link to="/book" className="btn">Book new appointment</Link>
-      </div>
+      <p className="text-lg text-gray-600">Hello, {user.name.split(' ')[0]}</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Upcoming" value={upcoming.length} />
         <Stat label="Completed visits" value={data.filter((a) => a.status === 'completed').length} />
@@ -127,10 +128,7 @@ function Overview({ go }) {
   )
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold text-brand-dark">Hello, {user.name.split(' ')[0]}</h1>
-        <Link to="/book" className="btn">Book new appointment</Link>
-      </div>
+      <p className="text-lg text-gray-600">Hello, {user.name.split(' ')[0]}</p>
       <section className="card" aria-label="Next appointment">
         <h2 className="mb-2 font-semibold text-brand">Next appointment</h2>
         {next ? (

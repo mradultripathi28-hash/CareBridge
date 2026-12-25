@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #0f766e;
-  --color-brand-dark: #0b4f4a;
-  --color-brand-soft: #e6f4f2;
+  --color-brand: #3b43b8;
+  --color-brand-dark: #232a7a;
+  --color-brand-soft: #eef0fb;
   --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-body { @apply bg-[#f6f9f9] text-gray-800; }
+body { @apply bg-[#f7f8fc] text-gray-800; }
 
 @layer components {
   .btn { @apply inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
@@ -21,5 +21,5 @@ body { @apply bg-[#f6f9f9] text-gray-800; }
 /* Keyboard focus must always be visible. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
-.skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; background: #fff; color: #0f4c4a; padding: .5rem 1rem; font-weight: 600; }
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; background: #fff; color: #232a7a; padding: .5rem 1rem; font-weight: 600; }
 .skip-link:focus { left: .5rem; top: .5rem; }

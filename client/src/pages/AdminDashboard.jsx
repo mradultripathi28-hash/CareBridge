@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { del, patch, post, put } from '../api.js'
-import { useFetch, Loading, ErrorMsg, StatusBadge, Stat, Modal, SlotPicker, Tabs, fmtDate, fmtTime, inr, todayISO } from '../ui.jsx'
+import { useFetch, Loading, ErrorMsg, StatusBadge, Modal, SlotPicker, fmtDate, fmtTime, inr, todayISO } from '../ui.jsx'
 import { BillingAdmin, LabQueue, Reports } from './AdminPhase2.jsx'
 import { Transactions } from './PatientTabs.jsx'
 import { SystemStatus } from './AdminSystem.jsx'
@@ -8,105 +8,59 @@ import { MessagesAdmin } from './AdminMessages.jsx'
 import { Pharmacy, ClaimsAdmin } from './AdminPhase3.jsx'
 import { StaffAdmin, AuditLog } from './AdminPhase4.jsx'
 import { RequestsAdmin } from './AdminRequests.jsx'
+import { Shell, useTab } from '../Shell.jsx'
+import { AdminOverview } from './AdminOverview.jsx'
 import { RegisterPatient, PatientSummary } from './HealthProfile.jsx'
 import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 
-const TABS = [['overview', 'Overview'], ['appointments', 'Appointments'], ['billing', 'Billing'], ['payments', 'Online payments'], ['claims', 'Insurance claims'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['reports', 'Reports'], ['doctors', 'Doctors'], ['departments', 'Departments'], ['patients', 'Patients'], ['requests', 'Requests'], ['staff', 'Staff'], ['audit', 'Audit log'], ['messages', 'Messages'], ['system', 'System'], ['account', 'Account']]
-// Which tab each waiting-count belongs to, so the tab label can show it.
-const BADGE = { appointments: 'appointments_pending', claims: 'claims_waiting', pharmacy: 'prescriptions_waiting', lab: 'lab_waiting', requests: 'requests' }
+// Sidebar: heading, then [key, label, icon, waiting-count field].
+const NAV = [
+  ['Main menu', [['overview', 'Dashboard', 'grid'], ['appointments', 'Appointments', 'calendar', 'appointments_pending'], ['requests', 'Requests', 'inbox', 'requests']]],
+  ['Clinic', [['doctors', 'Doctors', 'steth'], ['patients', 'Patients', 'users'], ['departments', 'Departments', 'building'], ['lab', 'Lab', 'flask', 'lab_waiting'], ['pharmacy', 'Pharmacy', 'pill', 'prescriptions_waiting']]],
+  ['Finance', [['billing', 'Billing', 'money'], ['payments', 'Online payments', 'money'], ['claims', 'Insurance claims', 'shield', 'claims_waiting'], ['reports', 'Reports', 'chart']]],
+  ['Administration', [['staff', 'Staff', 'user'], ['messages', 'Messages', 'message'], ['audit', 'Audit log', 'list'], ['system', 'System', 'gear'], ['account', 'Account', 'user']]],
+]
+const KEYS = NAV.flatMap(([, items]) => items.map(([k]) => k))
 
 export default function AdminDashboard() {
-  const [tab, setTab] = useState('overview')
+  const [tab, setTab] = useTab(KEYS)
   const att = useFetch('/admin/attention')
-  const tabs = TABS.map(([k, l]) => [k, BADGE[k] && att.data?.[BADGE[k]] ? `${l} (${att.data[BADGE[k]]})` : l])
+  const [search, setSearch] = useState('')
+  const [walkin, setWalkin] = useState(false)
+  const [register, setRegister] = useState(false)
+  const [version, setVersion] = useState(0) // remounts the open section after something is created from the header
+  const created = () => { setWalkin(false); setRegister(false); setVersion(version + 1); att.reload() }
+  const groups = NAV.map(([h, items]) => [h, items.map(([k, l, icon, field]) => [k, l, icon, field ? att.data?.[field] : 0])])
+  const title = tab === 'overview' ? 'Admin dashboard' : NAV.flatMap(([, i]) => i).find(([k]) => k === tab)[1]
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-brand-dark">Admin dashboard</h1>
-      <Tabs value={tab} onChange={setTab} tabs={tabs} label="Admin sections" />
-      {tab === 'billing' && <BillingAdmin />}
-      {tab === 'payments' && <Transactions admin />}
-      {tab === 'messages' && <MessagesAdmin />}
-      {tab === 'system' && <SystemStatus />}
-      {tab === 'claims' && <ClaimsAdmin />}
-      {tab === 'pharmacy' && <Pharmacy />}
-      {tab === 'lab' && <LabQueue />}
-      {tab === 'reports' && <Reports />}
-      {tab === 'overview' && <Overview go={setTab} att={att.data} />}
-      {tab === 'requests' && <RequestsAdmin onChange={att.reload} />}
-      {tab === 'account' && <><NotificationPrefs /><ChangePassword /></>}
-      {tab === 'appointments' && <Appointments />}
-      {tab === 'doctors' && <Doctors />}
-      {tab === 'departments' && <Departments />}
-      {tab === 'patients' && <Patients />}
-      {tab === 'staff' && <StaffAdmin />}
-      {tab === 'audit' && <AuditLog />}
-    </div>
+    <Shell groups={groups} tab={tab} onTab={(k) => { setSearch(''); setTab(k) }} title={title}
+      onSearch={(q) => { setSearch(q); setVersion(version + 1); setTab('patients') }}
+      actions={<><button className="btn" onClick={() => setWalkin(true)}>+ New appointment</button><button className="btn-ghost" onClick={() => setRegister(true)}>Register patient</button></>}>
+      <div key={version} className="space-y-5">
+        {tab === 'overview' && <AdminOverview go={setTab} att={att.data} />}
+        {tab === 'billing' && <BillingAdmin />}
+        {tab === 'payments' && <Transactions admin />}
+        {tab === 'messages' && <MessagesAdmin />}
+        {tab === 'system' && <SystemStatus />}
+        {tab === 'claims' && <ClaimsAdmin />}
+        {tab === 'pharmacy' && <Pharmacy />}
+        {tab === 'lab' && <LabQueue />}
+        {tab === 'reports' && <Reports />}
+        {tab === 'requests' && <RequestsAdmin onChange={att.reload} />}
+        {tab === 'account' && <><NotificationPrefs /><ChangePassword /></>}
+        {tab === 'appointments' && <Appointments />}
+        {tab === 'doctors' && <Doctors />}
+        {tab === 'departments' && <Departments />}
+        {tab === 'patients' && <Patients initial={search} />}
+        {tab === 'staff' && <StaffAdmin />}
+        {tab === 'audit' && <AuditLog />}
+      </div>
+      {walkin && <Walkin onClose={() => setWalkin(false)} onDone={created} />}
+      {register && <RegisterPatient onClose={() => setRegister(false)} onDone={created} />}
+    </Shell>
   )
 }
 
-function Overview({ go, att }) {
-  const { data: s, error, loading, reload } = useFetch('/admin/stats')
-  if (loading || error) return <Loading error={error} retry={reload} />
-  const max = Math.max(1, ...s.by_department.map((d) => d.count))
-  const tmax = Math.max(1, ...s.trend.map((d) => d.count))
-  const items = att ? [
-    ['requests', att.requests, 'patient requests to answer'],
-    ['appointments', att.appointments_pending, 'appointments awaiting confirmation'],
-    ['claims', att.claims_waiting, 'insurance claims awaiting a decision'],
-    ['lab', att.lab_waiting, `lab requests waiting${att.lab_overdue ? ` (${att.lab_overdue} overdue)` : ''}`],
-    ['pharmacy', att.prescriptions_waiting, 'prescriptions to dispense'],
-    ['pharmacy', att.low_stock, 'medicines at or below reorder level'],
-    ['billing', att.unpaid_invoices, `unpaid invoices (${inr(att.unpaid_amount)} due from patients)`],
-  ].filter(([, n]) => n > 0) : []
-  return (
-    <div className="space-y-6">
-      <section className="card" aria-label="Needs attention">
-        <h2 className="mb-2 font-semibold text-brand">Needs attention</h2>
-        {!att ? <p className="text-sm text-gray-500">Loading…</p> : items.length === 0 ? <p className="text-sm text-green-700">Nothing is waiting. 🎉</p> : (
-          <ul className="grid gap-2 sm:grid-cols-2">{items.map(([tab, n, text]) => (
-            <li key={text}><button className="flex w-full items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => go(tab)}>
-              <span className="min-w-8 rounded-full bg-brand-soft px-2 py-0.5 text-center font-bold text-brand-dark">{n}</span><span>{text}</span></button></li>))}</ul>
-        )}
-      </section>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat label="Registered patients" value={s.patients} />
-        <Stat label="Active doctors" value={s.doctors} />
-        <Stat label="Today's appointments" value={s.today} hint={`${s.completed_today} completed`} />
-        <Stat label="Pending confirmation" value={s.pending} />
-        <Stat label="Revenue this month" value={inr(s.month_revenue)} hint="From completed visits" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card">
-          <h2 className="mb-3 font-semibold text-brand">Patients by department</h2>
-          <ul className="space-y-2">
-            {s.by_department.map((d) => (
-              <li key={d.name} className="text-sm">
-                <div className="mb-1 flex justify-between"><span>{d.name}</span><span className="font-semibold">{d.count}</span></div>
-                <div className="h-2 rounded bg-gray-100"><div className="h-2 rounded bg-brand" style={{ width: `${(d.count / max) * 100}%` }} /></div>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="card">
-          <h2 className="mb-3 font-semibold text-brand">Appointments, last 7 days</h2>
-          {s.trend.length === 0 ? <p className="text-sm text-gray-500">No appointments in the last 7 days.</p> : (
-            <div className="flex h-40 items-end gap-2">
-              {s.trend.map((d) => (
-                <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-1">
-                  <span className="text-xs font-semibold">{d.count}</span>
-                  <div className="w-full rounded-t bg-brand" style={{ height: `${(d.count / tmax) * 100}%`, minHeight: 4 }} />
-                  <span className="text-[10px] text-gray-500">{d.date.slice(5)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-    </div>
-  )
-}
-
-// Visits are completed by the doctor finalizing the consultation.
 const NEXT = { pending: [['confirmed', 'Confirm']], confirmed: [['checked-in', 'Check in']], 'checked-in': [] }
 
 function Appointments() {
@@ -300,8 +254,8 @@ function Departments() {
   )
 }
 
-function Patients() {
-  const [q, setQ] = useState('')
+function Patients({ initial = '' }) {
+  const [q, setQ] = useState(initial)
   const [status, setStatus] = useState('')
   const { data, error, loading, reload } = useFetch(`/admin/patients?q=${encodeURIComponent(q)}${status ? `&status=${status}` : ''}`)
   const [err, setErr] = useState('')

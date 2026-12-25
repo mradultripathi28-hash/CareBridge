@@ -67,6 +67,11 @@ function Layout() {
 export default function App() {
   return (
     <Routes>
+      <Route element={<RequireRole roles={['patient']} />}><Route path="/patient" element={<PatientDashboard />} /></Route>
+      <Route element={<RequireRole roles={['doctor']} />}><Route path="/doctor" element={<DoctorDashboard />} /></Route>
+      <Route element={<RequireRole roles={['admin']} />}><Route path="/admin" element={<AdminDashboard />} /></Route>
+      <Route element={<RequireRole roles={['lab']} />}><Route path="/lab" element={<LabDashboard />} /></Route>
+      <Route element={<RequireRole roles={['pharmacist']} />}><Route path="/pharmacy" element={<PharmacyDashboard />} /></Route>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/doctors" element={<Doctors />} />
@@ -76,12 +81,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/book" element={<Book />} />
         <Route path="/privacy" element={<PrivacyNotice />} />
-        <Route element={<RequireRole roles={['patient']} />}><Route path="/patient" element={<PatientDashboard />} /></Route>
         <Route element={<RequireRole roles={['patient', 'doctor']} />}><Route path="/video/:id" element={<VideoRoom />} /></Route>
-        <Route element={<RequireRole roles={['doctor']} />}><Route path="/doctor" element={<DoctorDashboard />} /></Route>
-        <Route element={<RequireRole roles={['admin']} />}><Route path="/admin" element={<AdminDashboard />} /></Route>
-        <Route element={<RequireRole roles={['lab']} />}><Route path="/lab" element={<LabDashboard />} /></Route>
-        <Route element={<RequireRole roles={['pharmacist']} />}><Route path="/pharmacy" element={<PharmacyDashboard />} /></Route>
         <Route element={<RequireRole roles={['patient', 'doctor', 'admin', 'lab', 'pharmacist']} />}><Route path="/security" element={<div className="mx-auto max-w-xl space-y-4"><h1 className="text-2xl font-bold text-brand-dark">Security</h1><TwoStep /></div>} /></Route>
         <Route path="*" element={<p className="py-20 text-center text-gray-500">Page not found.</p>} />
       </Route>

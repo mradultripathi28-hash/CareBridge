@@ -58,5 +58,16 @@ try {
   assert.equal((await call('POST', '/auth/login', { email: 'patient@carebridge.test', password: 'Demo@1234' })).status, 200)
   assert.ok((await query(`SELECT 1 FROM audit_log WHERE action='patient_deactivated'`)).length && (await query(`SELECT 1 FROM audit_log WHERE action='patient_reactivated'`)).length)
   t('admins can block and reactivate patient accounts (not staff), sign-in stops at once, records stay, and it is audited')
+  // ---- overview figures ----
+  assert.ok([401, 403].includes((await call('GET', '/admin/dashboard', null, patient)).status))
+  assert.ok([401, 403].includes((await call('GET', '/admin/dashboard', null, doctor)).status))
+  assert.equal((await call('GET', '/admin/dashboard?month=2026-13', null, admin)).status, 400)
+  const dash = (await call('GET', `/admin/dashboard?month=${ap.date.slice(0, 7)}&period=month`, null, admin)).body
+  assert.equal(dash.monthly.length, 12); assert.equal(dash.cards.patients.series.length, 7)
+  assert.equal(dash.cards.patients.recent, 1); assert.equal(dash.cards.patients.change, null)                  // nothing the week before
+  assert.equal(dash.calendar[ap.date], 1)
+  assert.equal(dash.popular[0].bookings, 1)
+  assert.equal(dash.cards.revenue.total, 0)
+  t('overview figures: 12 months of outcomes, weekly cards, calendar counts and popular doctors come from real rows')
   console.log(`\n${passed} checks passed`)
 } catch (e) { console.error('FAILED:', e); process.exitCode = 1 } finally { server.close(); process.exit(process.exitCode ?? 0) }

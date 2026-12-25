@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Shell, useTab } from '../Shell.jsx'
 import { get, patch, post } from '../api.js'
-import { useFetch, Loading, ErrorMsg, Tabs } from '../ui.jsx'
+import { useFetch, Loading, ErrorMsg } from '../ui.jsx'
 import { LabQueue, LabSummary } from './AdminPhase2.jsx'
 import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 import { Pharmacy, PharmacySummary } from './AdminPhase3.jsx'
@@ -129,23 +130,22 @@ export function AuditLog() {
   )
 }
 
+const workNav = (label, icon) => [['Main menu', [['work', label, icon]]], ['Settings', [['account', 'Account', 'user']]]]
+
 export function LabDashboard() {
-  const [tab, setTab] = useState('work')
+  const [tab, setTab] = useTab(['work', 'account'])
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-brand-dark">Lab</h1>
-      <Tabs value={tab} onChange={setTab} tabs={[['work', 'Work list'], ['account', 'Account']]} />
+    <Shell groups={workNav('Work list', 'flask')} tab={tab} onTab={setTab} title={tab === 'work' ? 'Lab dashboard' : 'Account'}>
       {tab === 'work' ? <><LabSummary /><LabQueue /></> : <><NotificationPrefs /><ChangePassword /></>}
-    </div>
+    </Shell>
   )
 }
+
 export function PharmacyDashboard() {
-  const [tab, setTab] = useState('work')
+  const [tab, setTab] = useTab(['work', 'account'])
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-brand-dark">Pharmacy</h1>
-      <Tabs value={tab} onChange={setTab} tabs={[['work', 'Pharmacy'], ['account', 'Account']]} />
+    <Shell groups={workNav('Pharmacy', 'pill')} tab={tab} onTab={setTab} title={tab === 'work' ? 'Pharmacy dashboard' : 'Account'}>
       {tab === 'work' ? <><PharmacySummary /><Pharmacy /></> : <><NotificationPrefs /><ChangePassword /></>}
-    </div>
+    </Shell>
   )
 }
