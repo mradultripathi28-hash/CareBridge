@@ -86,7 +86,7 @@ export default function Home() {
       <section aria-label="Modules" className="!mt-8">
         <ul className="flex flex-wrap justify-center gap-x-10 gap-y-3 text-sm font-medium text-[#4d6d86]">
           {[['calendar', 'Scheduling'], ['file', 'Records'], ['flask', 'Laboratory'], ['pill', 'Pharmacy'], ['money', 'Billing'], ['shield', 'Insurance']].map(([i, l]) => (
-            <li key={l} className="flex items-center gap-2"><Icon name={i} />{l}</li>
+            <li key={l} className="flex flex-wrap items-center gap-2"><Icon name={i} />{l}</li>
           ))}
         </ul>
       </section>

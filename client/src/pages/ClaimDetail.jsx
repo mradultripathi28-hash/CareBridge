@@ -28,7 +28,7 @@ export function ClaimDetail({ claim, canUpload, onChanged }) {
         {tl.loading || tl.error ? <Loading error={tl.error} retry={tl.reload} /> : (
           <ol className="space-y-2">
             {tl.data.events.map((ev) => (
-              <li key={ev.id} className="flex gap-2">
+              <li key={ev.id} className="flex flex-wrap gap-2">
                 <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[ev.event] ?? 'bg-gray-400'}`} aria-hidden="true" />
                 <span><b>{LABEL[ev.event] ?? ev.event}</b>{ev.amount != null && ` · ${inr(ev.amount)}`}
                   <span className="block text-xs text-gray-500">{String(ev.created_at).slice(0, 16).replace('T', ' ')} · {ev.actor}{ev.detail ? ` · ${ev.detail}` : ''}</span></span>

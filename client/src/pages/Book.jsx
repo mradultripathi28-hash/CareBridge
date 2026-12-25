@@ -99,7 +99,7 @@ export default function Book() {
                 <legend className="label">Consultation type</legend>
                 <div className="flex gap-4 text-sm">
                   {[['in-person', 'In person'], ['video', 'Video call']].map(([v, l]) => (
-                    <label key={v} className="flex items-center gap-2"><input type="radio" name="mode" value={v} checked={mode === v} onChange={() => setMode(v)} />{l}</label>
+                    <label key={v} className="flex flex-wrap items-center gap-2"><input type="radio" name="mode" value={v} checked={mode === v} onChange={() => setMode(v)} />{l}</label>
                   ))}
                 </div>
               </fieldset>

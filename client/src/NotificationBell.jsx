@@ -31,7 +31,7 @@ export default function NotificationBell() {
         {data.unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold">{data.unread > 9 ? '9+' : data.unread}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-gray-200 bg-white text-gray-800 shadow-xl">
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:w-auto max-sm:max-w-none rounded-xl border border-gray-200 bg-white text-gray-800 shadow-xl">
           <div className="flex items-center justify-between border-b px-4 py-2">
             <span className="font-semibold">Notifications</span>
             {data.unread > 0 && <button className="text-xs font-semibold text-brand" onClick={markAll}>Mark all read</button>}

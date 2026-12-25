@@ -16,7 +16,7 @@ function Row({ a, onCancel, onResched }) {
         <p className="text-sm text-gray-600">{fmtDate(a.date)} at {fmtTime(a.start_time)} · {inr(a.fee)} · ID {a.code}</p>
         {a.reason && <p className="text-xs text-gray-500">“{a.reason}”</p>}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={a.status} />
         {a.consult_mode === 'video' && ['confirmed', 'checked-in'].includes(a.status) && <Link className="btn" to={`/video/${a.id}`}>Join video</Link>}
         {live && <button className="btn-ghost" onClick={() => download(`/appointments/${a.id}/calendar.ics`, `appointment-${a.code}.ics`).catch(() => {})}>Add to calendar</button>}
@@ -137,7 +137,7 @@ function Overview({ go }) {
               <p className="font-semibold">{next.doctor_name} <span className="font-normal text-gray-500">· {next.department}</span>{next.consult_mode === 'video' && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Video</span>}</p>
               <p className="text-sm text-gray-600">{fmtDate(next.date)} at {fmtTime(next.start_time)} · ID {next.code}</p>
             </div>
-            <div className="flex items-center gap-2"><StatusBadge status={next.status} />
+            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={next.status} />
               {next.consult_mode === 'video' && ['confirmed', 'checked-in'].includes(next.status) && <Link className="btn" to={`/video/${next.id}`}>Join video</Link>}
               <button className="btn-ghost" onClick={() => go('appointments')}>Manage</button></div>
           </div>

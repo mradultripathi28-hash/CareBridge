@@ -141,7 +141,7 @@ function Queue() {
                 <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${c.age_hours >= 24 ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700'}`}>{c.age_hours < 1 ? 'new' : c.age_hours < 48 ? `${c.age_hours} h` : `${Math.floor(c.age_hours / 24)} d`}</span></p>
                 <p className="text-sm text-gray-600">{c.items.map((i) => `${i.medicine}${i.dosage ? ' ' + i.dosage : ''}`).join('; ')}</p>
                 {c.allergy_alerts?.length > 0 && <p className="mt-1 rounded bg-red-50 px-2 py-1 text-sm font-semibold text-red-800" role="alert">Allergy check: {c.allergy_alerts.map((a) => `${a.medicine} (patient lists “${a.allergy}”)`).join(', ')}</p>}</div>
-              <div className="flex gap-2"><button className="btn-ghost" onClick={() => setSkip(c)}>Not filling</button><button className="btn" onClick={() => setTarget(c)}>Dispense</button></div>
+              <div className="flex flex-wrap gap-2"><button className="btn-ghost" onClick={() => setSkip(c)}>Not filling</button><button className="btn" onClick={() => setTarget(c)}>Dispense</button></div>
             </li>
           ))}
         </ul>
@@ -239,7 +239,7 @@ function Dispense({ c, onClose, onDone }) {
         <div className="space-y-2">
           {lines.map((l, i) => (
             <div key={i} className="space-y-1">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <select aria-label={`Medicine ${i + 1}`} className="input" value={l.medicineId} onChange={(e) => upd(i, 'medicineId', e.target.value)}>
                 <option value="">Select medicine…</option>
                 {active.map((m) => <option key={m.id} value={m.id} disabled={lines.some((x, j) => j !== i && String(x.medicineId) === String(m.id))}>{m.name} (stock {m.stock}, {inr(m.price)})</option>)}
@@ -294,7 +294,7 @@ function ClaimList() {
             <li key={c.id} className="border-b border-gray-100 py-3 last:border-0">
               <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{c.patient_name} <span className="font-normal text-gray-500">· {c.invoice_number} · invoice {inr(c.invoice_total)}</span></p>
                 <p className="text-sm text-gray-600">{c.provider} · policy {c.policy_number}{c.member_id ? ` · member ${c.member_id}` : ''} · claimed {inr(c.claimed_amount)}{c.status === 'approved' ? ` · approved ${inr(c.approved_amount)}` : ''}{c.note ? ` · “${c.note}”` : ''}</p></div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {c.documents > 0 && <span className="text-xs text-gray-500">{c.documents} doc{c.documents === 1 ? '' : 's'}</span>}
                 <button className="btn-ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Hide' : 'Details'}</button>
                 {c.status === 'approved' && c.settled_amount < c.approved_amount && <button className="btn-ghost" onClick={() => setSettle(c)}>Record insurer payment</button>}

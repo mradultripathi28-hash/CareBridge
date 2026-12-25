@@ -46,7 +46,7 @@ function MonthlyChart({ data }) {
     <section className="card" aria-label="Appointment statistics">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-gray-900">Appointment statistics</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" aria-pressed={table} onClick={() => setTable(!table)}>{table ? 'Chart' : 'Table'}</button>
           <select className="input w-auto" aria-label="Period" value={span} onChange={(e) => setSpan(Number(e.target.value))}><option value={6}>6 months</option><option value={12}>12 months</option></select>
         </div>

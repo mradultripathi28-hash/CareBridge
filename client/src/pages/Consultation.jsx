@@ -95,7 +95,7 @@ export function ConsultationModal({ appt, onClose, onDone }) {
 
         <fieldset className="rounded-lg border border-gray-200 p-3">
           <legend className="px-1 text-sm font-semibold text-brand">Lab tests</legend>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input aria-label="Lab test name" placeholder="e.g. Complete blood count" className="input" value={lab} onChange={(e) => setLab(e.target.value)} />
             <button type="button" className="btn-ghost whitespace-nowrap" onClick={requestLab}>Request</button>
           </div>

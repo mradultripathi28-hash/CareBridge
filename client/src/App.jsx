@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Icon } from './icons.jsx'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, homeFor } from './auth.jsx'
@@ -28,21 +29,25 @@ function RequireRole({ roles }) {
 function Layout() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
+  const { pathname } = useLocation()
+  const [menu, setMenu] = useState(false)
+  useEffect(() => setMenu(false), [pathname])
   const link = ({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-medium ${isActive ? 'bg-[#F0F5F7] text-[#101820]' : 'text-[#4b5b69] hover:text-[#101820]'}`
-  const cta = 'inline-flex items-center gap-2 rounded-full bg-[#101820] px-4 py-2 text-sm font-semibold text-white hover:bg-[#354B60]'
+  const cta = 'inline-flex items-center gap-2 rounded-full bg-[#101820] px-3.5 py-2 sm:px-4 text-sm font-semibold text-white hover:bg-[#354B60]'
   return (
     <div className="flex min-h-screen flex-col bg-[#F0F5F7]">
       <a href="#main" className="skip-link">Skip to main content</a>
       <div className="mx-auto w-full max-w-6xl px-4 pt-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[2rem] border border-[#dbe6ec] bg-white/80 py-2 pr-2 pl-5 backdrop-blur">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-[2rem] border border-[#dbe6ec] bg-white/80 py-2 pr-2 pl-4 backdrop-blur md:gap-3 md:pl-5">
         <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-[#222933]"><img src="/logo-mark.svg" alt="" className="h-6 w-auto" /><span className="text-[#0b2a5b]">CareBridge</span></Link>
-        <nav className="flex flex-wrap items-center gap-1">
+        <button className="order-last grid size-10 place-items-center rounded-full border border-[#dbe6ec] md:hidden" aria-label="Menu" aria-expanded={menu} aria-controls="site-menu" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} className="size-5" /></button>
+        <nav id="site-menu" aria-label="Site" className={`${menu ? 'flex' : 'hidden'} order-last w-full flex-col gap-1 pr-2 pb-1 md:order-none md:flex md:w-auto md:flex-row md:items-center md:p-0`}>
           <NavLink to="/" end className={link}>Home</NavLink>
           <NavLink to="/doctors" className={link}>Doctors</NavLink>
           {(!user || user.role === 'patient') && <NavLink to="/book" className={link}>Book Appointment</NavLink>}
           {user ? <NavLink to={homeFor(user.role)} className={link}>Dashboard</NavLink> : <NavLink to="/login" className={link}>Sign in</NavLink>}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
           {user ? (
             <>
               <NotificationBell />

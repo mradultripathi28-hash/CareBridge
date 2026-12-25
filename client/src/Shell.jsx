@@ -34,6 +34,20 @@ export function Shell({ groups, tab, onTab, title, actions, onSearch, children }
     return () => window.removeEventListener('keydown', h)
   }, [])
 
+  // On phones tables are shown as cards, so every cell carries its column heading (styled in index.css).
+  useEffect(() => {
+    const label = () => document.querySelectorAll('#main table').forEach((table) => {
+      const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim())
+      table.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => {
+        if (heads[i] && td.colSpan === 1 && td.dataset.label !== heads[i]) td.dataset.label = heads[i]
+      }))
+    })
+    label()
+    const watch = new MutationObserver(label)
+    watch.observe(document.getElementById('main'), { childList: true, subtree: true })
+    return () => watch.disconnect()
+  }, [])
+
   return (
     <div className="min-h-screen lg:flex">
       <a href="#main" className="skip-link">Skip to main content</a>
@@ -86,7 +100,7 @@ export function Shell({ groups, tab, onTab, title, actions, onSearch, children }
           </div>
           {children}
         </main>
-        <footer className="border-t border-gray-200 px-4 py-3 text-center text-xs text-gray-500">In an emergency, call 112 or your local emergency number. · <Link className="underline" to="/privacy">Privacy notice</Link></footer>
+        <footer className="border-t border-gray-200 px-4 py-3 max-sm:pb-20 text-center text-xs text-gray-500">In an emergency, call 112 or your local emergency number. · <Link className="underline" to="/privacy">Privacy notice</Link></footer>
       </div>
       <Assistant />
     </div>

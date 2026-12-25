@@ -22,13 +22,13 @@ export default function VideoRoom() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-brand-dark">Video consultation</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <a className="btn-ghost" href={data.url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
           {back}
         </div>
       </div>
       <iframe title="Video consultation" src={src} allow="camera; microphone; fullscreen; display-capture; autoplay"
-        className="h-[70vh] w-full rounded-xl border border-gray-200 bg-black" />
+        className="h-[70dvh] w-full rounded-xl border border-gray-200 bg-black" />
       <p className="text-xs text-gray-500">
         Video is provided by {data.domain}. Only share this page with the person you are consulting.
         If the call does not load, allow camera and microphone access or use "Open in new tab".

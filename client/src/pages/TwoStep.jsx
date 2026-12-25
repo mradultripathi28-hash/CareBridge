@@ -31,7 +31,7 @@ export function TwoStep() {
         <div className="space-y-3">
           <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Save these recovery codes somewhere safe (a password manager or paper). Each works once if you lose your phone. <strong>They are shown only now.</strong></p>
           <ul className="grid grid-cols-2 gap-1 rounded-md bg-gray-50 p-3 font-mono text-sm sm:grid-cols-5">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button className="btn-ghost" onClick={() => navigator.clipboard?.writeText(codes.join('\n'))}>Copy</button>
             <button className="btn" onClick={() => { setCodes(null); setStep('idle') }}>I have saved them</button>
           </div>
@@ -52,7 +52,7 @@ export function TwoStep() {
       {step === 'password' && (
         <form onSubmit={start} className="max-w-sm space-y-3">
           <div><label className="label" htmlFor="mp">Your password</label><input id="mp" type="password" required autoComplete="current-password" className="input" value={pw} onChange={(e) => setPw(e.target.value)} /></div>
-          <div className="flex gap-2"><button className="btn" disabled={busy}>Continue</button><button type="button" className="btn-ghost" onClick={() => setStep('idle')}>Cancel</button></div>
+          <div className="flex flex-wrap gap-2"><button className="btn" disabled={busy}>Continue</button><button type="button" className="btn-ghost" onClick={() => setStep('idle')}>Cancel</button></div>
         </form>
       )}
 
@@ -66,7 +66,7 @@ export function TwoStep() {
           <p className="text-xs text-gray-500">On a phone with the app installed you can also <a className="text-brand underline" href={setup.otpauth}>open the setup link</a>.</p>
           <div><label className="label" htmlFor="mc">Enter the 6-digit code the app shows</label>
             <input id="mc" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9 ]{6,7}" maxLength={7} className="input max-w-40" value={code} onChange={(e) => setCode(e.target.value)} /></div>
-          <div className="flex gap-2"><button className="btn" disabled={busy}>Turn on</button><button type="button" className="btn-ghost" onClick={() => setStep('idle')}>Cancel</button></div>
+          <div className="flex flex-wrap gap-2"><button className="btn" disabled={busy}>Turn on</button><button type="button" className="btn-ghost" onClick={() => setStep('idle')}>Cancel</button></div>
         </form>
       )}
 
@@ -74,7 +74,7 @@ export function TwoStep() {
         <form onSubmit={step === 'off' ? turnOff : regen} className="max-w-sm space-y-3">
           <div><label className="label" htmlFor="mp2">Your password</label><input id="mp2" type="password" required autoComplete="current-password" className="input" value={pw} onChange={(e) => setPw(e.target.value)} /></div>
           <div><label className="label" htmlFor="mc2">Code from your app</label><input id="mc2" inputMode="numeric" autoComplete="one-time-code" required className="input max-w-40" value={code} onChange={(e) => setCode(e.target.value)} /></div>
-          <div className="flex gap-2"><button className={step === 'off' ? 'btn-danger' : 'btn'} disabled={busy}>{step === 'off' ? 'Turn off' : 'Make new codes'}</button><button type="button" className="btn-ghost" onClick={() => setStep('idle')}>Cancel</button></div>
+          <div className="flex flex-wrap gap-2"><button className={step === 'off' ? 'btn-danger' : 'btn'} disabled={busy}>{step === 'off' ? 'Turn off' : 'Make new codes'}</button><button type="button" className="btn-ghost" onClick={() => setStep('idle')}>Cancel</button></div>
         </form>
       )}
     </section>

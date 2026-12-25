@@ -155,7 +155,7 @@ function Doctors() {
   if (loading || error) return <Loading error={error} retry={reload} />
   return (
     <section className="card">
-      <div className="mb-4 flex justify-between"><h2 className="font-semibold text-brand">Doctors ({data.length})</h2><button className="btn" onClick={() => setEdit({})}>+ Add doctor</button></div>
+      <div className="mb-4 flex flex-wrap justify-between gap-2"><h2 className="font-semibold text-brand">Doctors ({data.length})</h2><button className="btn" onClick={() => setEdit({})}>+ Add doctor</button></div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="border-b text-left text-gray-500"><th className="py-2 pr-3">Name</th><th className="pr-3">Department</th><th className="pr-3">Fee</th><th className="pr-3">Status</th><th /></tr></thead>

@@ -93,7 +93,7 @@ function Claims() {
             <li key={c.id} className="border-b border-gray-100 py-2 text-sm last:border-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>{c.invoice_number} · {c.provider} · claimed {inr(c.claimed_amount)} · {fmtDate(c.date)}{c.note ? ` · “${c.note}”` : ''}</span>
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === 'approved' ? 'bg-green-100 text-green-800' : c.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
                     {c.outcome === 'partially_approved' ? `partly approved ${inr(c.approved_amount)}` : c.status === 'approved' ? `approved ${inr(c.approved_amount)}` : c.status}
                   </span>
