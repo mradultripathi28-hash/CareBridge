@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFetch, Loading, StatusBadge, fmtDate, fmtTime, inr } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 
-const SERIES = [['completed', 'Completed', '#3b43b8'], ['upcoming', 'Upcoming', '#0f9fbd'], ['cancelled', 'Cancelled', '#d9691c']]
+const SERIES = [['completed', 'Completed', '#1c5f99'], ['upcoming', 'Upcoming', '#3a95cc'], ['cancelled', 'Cancelled', '#c4702f']]
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const monthName = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
 
@@ -164,10 +164,10 @@ export function AdminOverview({ go, att }) {
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Doctors" icon="steth" tone="#3b43b8" data={c.doctors} note={`${c.doctors.recent} added in 7 days`} onClick={() => go('doctors')} />
-        <StatCard label="Patients" icon="users" tone="#d9691c" data={c.patients} note={`${c.patients.recent} new in 7 days`} onClick={() => go('patients')} />
-        <StatCard label="Appointments" icon="calendar" tone="#0f9fbd" data={c.appointments} note="last 7 days" onClick={() => go('appointments')} />
-        <StatCard label="Payments received" icon="money" tone="#11806a" data={c.revenue} format={inr} note="last 7 days" onClick={() => go('billing')} />
+        <StatCard label="Doctors" icon="steth" tone="#101820" data={c.doctors} note={`${c.doctors.recent} added in 7 days`} onClick={() => go('doctors')} />
+        <StatCard label="Patients" icon="users" tone="#354b60" data={c.patients} note={`${c.patients.recent} new in 7 days`} onClick={() => go('patients')} />
+        <StatCard label="Appointments" icon="calendar" tone="#4a6d88" data={c.appointments} note="last 7 days" onClick={() => go('appointments')} />
+        <StatCard label="Payments received" icon="money" tone="#1c5f99" data={c.revenue} format={inr} note="last 7 days" onClick={() => go('billing')} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">

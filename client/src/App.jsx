@@ -30,7 +30,7 @@ function Layout() {
   const link = ({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-medium ${isActive ? 'bg-[#F0F5F7] text-[#101820]' : 'text-[#4b5b69] hover:text-[#101820]'}`
   const cta = 'inline-flex items-center gap-2 rounded-full bg-[#101820] px-4 py-2 text-sm font-semibold text-white hover:bg-[#354B60]'
   return (
-    <div className="public-theme flex min-h-screen flex-col bg-[#F0F5F7]">
+    <div className="flex min-h-screen flex-col bg-[#F0F5F7]">
       <a href="#main" className="skip-link">Skip to main content</a>
       <div className="mx-auto w-full max-w-6xl px-4 pt-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-[2rem] border border-[#dbe6ec] bg-white/80 py-2 pr-2 pl-5 backdrop-blur">
