@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useState } from 'react'
 import { Shell, useTab } from '../Shell.jsx'
 import { get, patch, post } from '../api.js'
@@ -122,7 +123,7 @@ export function AuditLog() {
           </div>
           <div className="mt-4 flex justify-between">
             <button className="btn-ghost" disabled={!before} onClick={() => setBefore(null)}>Newest</button>
-            <button className="btn-ghost" disabled={!data.next} onClick={() => setBefore(data.next)}>Older →</button>
+            <button className="btn-ghost" disabled={!data.next} onClick={() => setBefore(data.next)}>Older <Icon name="arrow" className="ml-1 size-4" /></button>
           </div>
         </>
       )}

@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { post } from '../api.js'
@@ -45,9 +46,7 @@ function PasswordInput({ label = 'Password', ...props }) {
       <div className="relative">
         <input id="password" type={show ? 'text' : 'password'} required placeholder={label} className={`${line} pr-10`} {...props} />
         <button type="button" className="absolute top-1/2 right-1 -translate-y-1/2 p-1 text-gray-500" aria-label="Show password" aria-pressed={show} onClick={() => setShow(!show)}>
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" />{!show && <path d="M4 20L20 4" />}
-          </svg>
+          <Icon name={show ? 'eye' : 'eyeOff'} className="size-5" />
         </button>
       </div>
     </div>

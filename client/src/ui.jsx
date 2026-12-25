@@ -1,3 +1,4 @@
+import { Icon } from './icons.jsx'
 import { useEffect, useState, useCallback } from 'react'
 import { get } from './api.js'
 
@@ -57,10 +58,10 @@ export function Tabs({ tabs, value, onChange, label = 'Sections' }) {
     setTimeout(() => list.querySelector('[aria-selected="true"]')?.focus(), 30)
   }
   return (
-    <div className="flex flex-wrap gap-2" role="tablist" aria-label={label} onKeyDown={onKey}>
+    <div className="segmented" role="tablist" aria-label={label} onKeyDown={onKey}>
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} tabIndex={value === k ? 0 : -1} onClick={() => onChange(k)}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold ${value === k ? 'bg-brand text-white' : 'bg-white text-gray-700 hover:bg-gray-100'}`}>{l}</button>
+          className="segment">{l}</button>
       ))}
     </div>
   )
@@ -85,7 +86,7 @@ export function Modal({ title, onClose, children }) {
       <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-brand-dark">{title}</h2>
-          <button className="text-2xl leading-none text-gray-400 hover:text-gray-700" onClick={onClose} aria-label="Close">×</button>
+          <button className="text-2xl leading-none text-gray-400 hover:text-gray-700" onClick={onClose} aria-label="Close"><Icon name="close" className="size-5" /></button>
         </div>
         {children}
       </div>

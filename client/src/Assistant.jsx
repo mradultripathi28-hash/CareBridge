@@ -1,3 +1,4 @@
+import { Icon } from './icons.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { post } from './api.js'
@@ -36,7 +37,7 @@ export default function Assistant() {
         <section role="dialog" aria-label="CareBridge assistant" onKeyDown={(e) => { if (e.key === 'Escape') close() }} className="fixed right-4 bottom-20 z-40 flex h-[28rem] max-h-[75vh] w-80 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between rounded-t-xl bg-brand-dark px-4 py-2.5 text-white">
             <span className="font-semibold">CareBridge assistant</span>
-            <button aria-label="Close assistant" onClick={close} className="text-xl leading-none">×</button>
+            <button aria-label="Close assistant" onClick={close} className="p-1"><Icon name="close" /></button>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-live="polite">
             {msgs.map((m, i) => (
@@ -60,7 +61,7 @@ export default function Assistant() {
         </section>
       )}
       <button ref={opener} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Close assistant' : 'Open assistant'}
-        className="fixed right-4 bottom-4 z-40 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-brand-dark">💬 Help</button>
+        className="fixed right-4 bottom-4 z-40 rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-brand-dark"><span className="flex items-center gap-2"><Icon name="message" />Help</span></button>
     </>
   )
 }

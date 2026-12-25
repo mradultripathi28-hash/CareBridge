@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
@@ -37,7 +38,7 @@ export default function Book() {
 
   if (done) return (
     <div className="card mx-auto max-w-lg text-center">
-      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">✓</div>
+      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700"><Icon name="check" className="size-6" /></div>
       <h1 className="text-2xl font-bold text-brand-dark">Appointment requested</h1>
       <p className="mt-1 text-sm text-gray-600">Your appointment ID is</p>
       <p className="my-2 text-3xl font-extrabold tracking-wider text-brand">{done.code}</p>

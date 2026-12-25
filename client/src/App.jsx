@@ -1,3 +1,4 @@
+import { Icon } from './icons.jsx'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, homeFor } from './auth.jsx'
 import NotificationBell from './NotificationBell.jsx'
@@ -48,7 +49,7 @@ function Layout() {
               <span className="hidden text-sm text-gray-600 sm:inline">{user.name}</span>
               <button className={cta} onClick={() => { logout(); nav('/') }}>Sign out</button>
             </>
-          ) : <Link to="/register" className={cta}>Register <span aria-hidden="true">↗</span></Link>}
+          ) : <Link to="/register" className={cta}>Register <Icon name="out" /></Link>}
         </div>
       </header>
       </div>

@@ -56,9 +56,9 @@ export default function DoctorDashboard() {
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <div><label className="label" htmlFor="d">Day</label><input id="d" type="date" className="input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></div>
             <button className="btn-ghost" onClick={() => setDate(todayISO())}>Today</button>
-            <div className="flex gap-1" role="group" aria-label="View">
-              <button className={view === 'day' ? 'btn' : 'btn-ghost'} aria-pressed={view === 'day'} onClick={() => setView('day')}>Day</button>
-              <button className={view === 'week' ? 'btn' : 'btn-ghost'} aria-pressed={view === 'week'} onClick={() => setView('week')}>7 days</button>
+            <div className="segmented" role="group" aria-label="View">
+              <button className="segment" aria-pressed={view === 'day'} onClick={() => setView('day')}>Day</button>
+              <button className="segment" aria-pressed={view === 'week'} onClick={() => setView('week')}>7 days</button>
             </div>
           </div>
           <ErrorMsg>{msg}</ErrorMsg>
@@ -229,7 +229,7 @@ function TimeOff() {
         <div><label className="label" htmlFor="tf">From</label><input id="tf" type="date" required min={todayISO()} className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: e.target.value > f.to ? e.target.value : f.to })} /></div>
         <div><label className="label" htmlFor="tt">To</label><input id="tt" type="date" required min={f.from} className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></div>
         <div className="min-w-48 flex-1"><label className="label" htmlFor="tr">Reason (optional)</label><input id="tr" maxLength={200} className="input" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.cancelAffected} onChange={(e) => setF({ ...f, cancelAffected: e.target.checked })} />Cancel booked appointments and tell patients</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={f.cancelAffected} onChange={(e) => setF({ ...f, cancelAffected: e.target.checked })} />Cancel booked appointments and tell patients</label>
         <button className="btn" disabled={busy}>Add time off</button>
       </form>
       {error ? <Loading error={error} retry={reload} /> : !loading && data.length > 0 && (

@@ -156,13 +156,13 @@ export function NotificationPrefs() {
       <p className="mb-3 text-sm text-gray-600">Appointment reminders and payment receipts always appear in the app. Choose where else you want them.</p>
       <ErrorMsg>{msg}</ErrorMsg>
       <label className="flex items-start gap-3 py-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={data.email} disabled={busy || Boolean(data.emailSuppressed)} onChange={(e) => save({ email: e.target.checked })} />
+        <input type="checkbox" role="switch" className="switch" checked={data.email} disabled={busy || Boolean(data.emailSuppressed)} onChange={(e) => save({ email: e.target.checked })} />
         <span><b>E-mail</b>{!data.emailAvailable && <span className="ml-2 text-xs text-amber-700">not enabled on this site yet</span>}
           <span className="block text-gray-500">Reminders, receipts and claim updates. Password-reset e-mails are always sent.</span>
           {data.emailSuppressed && <span className="block text-red-700">Your address was reported as undeliverable, so e-mail is paused. Contact the clinic.</span>}</span>
       </label>
       <label className="flex items-start gap-3 py-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={data.sms} disabled={busy || (!data.sms && !data.hasPhone)} onChange={(e) => save({ sms: e.target.checked })} />
+        <input type="checkbox" role="switch" className="switch" checked={data.sms} disabled={busy || (!data.sms && !data.hasPhone)} onChange={(e) => save({ sms: e.target.checked })} />
         <span><b>SMS</b>{!data.smsAvailable && <span className="ml-2 text-xs text-amber-700">not enabled on this site yet</span>}
           <span className="block text-gray-500">I agree to receive appointment reminders and payment receipts by text message on the mobile number in my profile. I can turn this off at any time.</span>
           {!data.hasPhone && <span className="block text-amber-700">Add a valid mobile number in your profile first.</span>}
@@ -190,7 +190,7 @@ function PrivacyCard() {
       <p className="py-1 text-sm text-gray-600">Privacy notice: {notice.granted ? `agreed on ${String(notice.at).slice(0, 10)}` : 'not recorded yet'} · <a className="underline" href="/privacy" target="_blank" rel="noreferrer">read it</a></p>
       {!notice.granted && <button className="btn-ghost mb-2" disabled={busy} onClick={() => change('privacy_notice', true)}>I agree to the privacy notice</button>}
       <label className="flex items-start gap-3 py-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={sharing.granted} disabled={busy} onChange={(e) => change('insurance_sharing', e.target.checked)} />
+        <input type="checkbox" role="switch" className="switch" checked={sharing.granted} disabled={busy} onChange={(e) => change('insurance_sharing', e.target.checked)} />
         <span>{sharing.label}{sharing.at && <span className="block text-xs text-gray-500">Last changed {String(sharing.at).slice(0, 10)}.</span>}</span>
       </label>
       <div className="mt-3 border-t border-gray-100 pt-3">

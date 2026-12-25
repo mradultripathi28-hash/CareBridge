@@ -22,7 +22,7 @@ function StatCard({ label, icon, tone, data, format = (n) => n, note, onClick })
       <span className="flex items-start justify-between gap-2">
         <span className="grid size-10 place-items-center rounded-full text-white" style={{ background: tone }}><Icon name={icon} className="size-5" /></span>
         <span className="text-right">
-          {data.change !== null && <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${up ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{up ? '▲' : '▼'} {Math.abs(data.change)}%</span>}
+          {data.change !== null && <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${up ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}><Icon name={up ? 'up' : 'down'} className="mr-1 inline size-3" /><span className="sr-only">{up ? 'up' : 'down'} </span>{Math.abs(data.change)}%</span>}
           <span className="mt-1 block text-xs text-gray-500">{note}</span>
         </span>
       </span>
@@ -102,9 +102,9 @@ function Calendar({ month, today, counts, day, onDay, onMonth }) {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <button className="btn-ghost" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
+        <button className="btn-ghost" aria-label="Previous month" onClick={() => move(-1)}><Icon name="left" /></button>
         <p className="font-semibold">{monthName(month)}</p>
-        <button className="btn-ghost" aria-label="Next month" onClick={() => move(1)}>›</button>
+        <button className="btn-ghost" aria-label="Next month" onClick={() => move(1)}><Icon name="right" /></button>
       </div>
       <div className="mt-2 grid grid-cols-7 gap-y-1 text-center text-sm">
         {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => <span key={d} className="text-xs font-semibold text-gray-500">{d}</span>)}

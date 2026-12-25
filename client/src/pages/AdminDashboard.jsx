@@ -204,8 +204,8 @@ function DoctorForm({ d, deps, onClose, onDone }) {
           <div><label className="label" htmlFor="dx">Experience (yrs)</label><input id="dx" type="number" min="0" className="input" value={f.experience_years} onChange={set('experience_years')} /></div>
         </div>
         <div><label className="label" htmlFor="db">Bio</label><textarea id="db" rows={2} className="input" value={f.bio} onChange={set('bio')} /></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.video_enabled} onChange={set('video_enabled')} /> Offers video consultations</label>
-        {!isNew && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={set('active')} /> Active (bookable)</label>}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={!!f.video_enabled} onChange={set('video_enabled')} /> Offers video consultations</label>
+        {!isNew && <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={f.active} onChange={set('active')} /> Active (bookable)</label>}
         <ErrorMsg>{err}</ErrorMsg>
         <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Close</button><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </form>

@@ -1,3 +1,4 @@
+import { Icon } from './icons.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { get, patch, post } from './api.js'
 
@@ -26,7 +27,7 @@ export default function NotificationBell() {
       <button aria-label={`Notifications, ${data.unread} unread`} aria-expanded={open}
         onClick={() => { setOpen(!open); if (!open) load() }}
         className="relative rounded-md px-2.5 py-1.5 text-lg hover:bg-white/10">
-        🔔
+        <Icon name="bell" className="size-5" />
         {data.unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold">{data.unread > 9 ? '9+' : data.unread}</span>}
       </button>
       {open && (

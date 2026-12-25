@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useState } from 'react'
 import { get, post, put } from '../api.js'
 import { useFetch, Loading, ErrorMsg, Modal, Tabs, Stat, fmtDate, inr } from '../ui.jsx'
@@ -32,7 +33,7 @@ function Inventory() {
       </div>
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div><label className="label" htmlFor="iq">Search medicines</label><input id="iq" className="input" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />Low stock only</label>
+        <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />Low stock only</label>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -81,7 +82,7 @@ function MedForm({ m, onClose, onDone }) {
           <div><label className="label" htmlFor="mr">Reorder level</label><input id="mr" type="number" min="0" step="1" className="input" value={f.reorder_level} onChange={set('reorder_level')} /></div>
           {isNew && <div><label className="label" htmlFor="ms">Opening stock</label><input id="ms" type="number" min="0" step="1" className="input" value={f.stock} onChange={set('stock')} /></div>}
         </div>
-        {!isNew && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={set('active')} /> Active (can be dispensed)</label>}
+        {!isNew && <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={f.active} onChange={set('active')} /> Active (can be dispensed)</label>}
         <ErrorMsg>{err}</ErrorMsg>
         <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Close</button><button className="btn">Save</button></div>
       </form>
@@ -244,7 +245,7 @@ function Dispense({ c, onClose, onDone }) {
                 {active.map((m) => <option key={m.id} value={m.id} disabled={lines.some((x, j) => j !== i && String(x.medicineId) === String(m.id))}>{m.name} (stock {m.stock}, {inr(m.price)})</option>)}
               </select>
               <input aria-label="Quantity" type="number" min="1" step="1" className="input w-24" value={l.quantity} onChange={(e) => upd(i, 'quantity', e.target.value)} />
-              {lines.length > 1 && <button className="btn-danger" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Remove line">×</button>}
+              {lines.length > 1 && <button className="btn-danger" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Remove line"><Icon name="close" /></button>}
             </div>
             {notPrescribed(l.medicineId) && <p className="-mt-1 text-xs text-amber-800">Not on this prescription. Check with the doctor before substituting.</p>}
             {lowFor(l) && <p className="-mt-1 text-xs text-red-700">Only {lowFor(l).stock} in stock.</p>}

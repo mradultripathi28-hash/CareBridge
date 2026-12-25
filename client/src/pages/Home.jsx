@@ -76,7 +76,7 @@ export default function Home() {
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-balance text-base text-[#dbe8ef] sm:text-lg">Appointments, medical records, lab, pharmacy, billing and insurance, connected for patients and the people who look after them.</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <Link to="/book" className={`${solid} bg-white text-[#101820] hover:bg-[#F0F5F7]`}>Book an appointment <span aria-hidden="true">→</span></Link>
+            <Link to="/book" className={`${solid} bg-white text-[#101820] hover:bg-[#F0F5F7]`}>Book an appointment <Icon name="arrow" /></Link>
             <Link to="/login" className={`${solid} border border-white/30 bg-white/10 backdrop-blur hover:bg-white/20`}>Staff sign in</Link>
           </div>
           <Preview />
@@ -142,7 +142,7 @@ export default function Home() {
             <p className="mt-2 max-w-sm text-[#4b5b69]">{summary}</p>
           </div>
           <ul className="space-y-2">
-            {points.map((p) => <li key={p} className="flex items-center gap-3 rounded-2xl bg-[#F0F5F7] px-4 py-3 text-sm font-medium text-[#101820]"><span className="text-[#354B60]" aria-hidden="true">✓</span>{p}</li>)}
+            {points.map((p) => <li key={p} className="flex items-center gap-3 rounded-2xl bg-[#F0F5F7] px-4 py-3 text-sm font-medium text-[#101820]"><Icon name="check" className="size-4 shrink-0 text-[#354B60]" />{p}</li>)}
           </ul>
         </div>
       </section>
@@ -150,13 +150,13 @@ export default function Home() {
       <section>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div><p className={eyebrow}>Departments</p><h2 className={`${h2} mt-3`}>Find the right care.</h2></div>
-          <Link to="/doctors" className={`${solid} border border-[#cbd9e2] bg-white text-[#101820] hover:border-[#101820]`}>Meet our doctors →</Link>
+          <Link to="/doctors" className={`${solid} border border-[#cbd9e2] bg-white text-[#101820] hover:border-[#101820]`}>Meet our doctors <Icon name="arrow" /></Link>
         </div>
         {deps.loading || deps.error ? <Loading error={deps.error} retry={deps.reload} /> : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {deps.data.map((d) => (
               <Link key={d.id} to={`/doctors?department=${d.id}`} className="group rounded-[1.75rem] border border-[#dbe6ec] bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-[#101820] hover:bg-[#101820]">
-                <span className="flex items-center justify-between"><span className="grid size-11 place-items-center rounded-2xl bg-[#F0F5F7] text-[#354B60]"><Icon name="steth" className="size-5" /></span><span aria-hidden="true" className="text-[#7394AC] group-hover:text-white">↗</span></span>
+                <span className="flex items-center justify-between"><span className="grid size-11 place-items-center rounded-2xl bg-[#F0F5F7] text-[#354B60]"><Icon name="steth" className="size-5" /></span><span className="text-[#7394AC] group-hover:text-white"><Icon name="out" /></span></span>
                 <span className="mt-6 block text-lg font-semibold tracking-tight text-[#101820] group-hover:text-white">{d.name}</span>
                 <span className="mt-1 block text-sm text-[#4b5b69] group-hover:text-[#B8D0DE]">{d.description}</span>
               </Link>
@@ -181,7 +181,7 @@ export default function Home() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_90%_at_50%_120%,rgba(184,208,222,0.6),transparent_70%)]" />
         <div className="relative">
           <h2 className="mx-auto max-w-xl text-3xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl">Your next visit can start here.</h2>
-          <Link to="/register" className={`${solid} mt-8 bg-white text-[#101820] hover:bg-[#F0F5F7]`}>Create your account <span aria-hidden="true">→</span></Link>
+          <Link to="/register" className={`${solid} mt-8 bg-white text-[#101820] hover:bg-[#F0F5F7]`}>Create your account <Icon name="arrow" /></Link>
         </div>
       </section>
     </div>
