@@ -69,7 +69,7 @@ export default function DoctorDashboard() {
                 {appts.data.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
                     <div>
-                      <p className="font-semibold">{view === 'week' && <span className="mr-2 text-gray-500">{fmtDate(a.date)}</span>}{fmtTime(a.start_time)} — {a.patient_name}{a.consult_mode === 'video' && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Video</span>}</p>
+                      <p className="font-semibold">{view === 'week' && <span className="mr-2 text-gray-500">{fmtDate(a.date)}</span>}{fmtTime(a.start_time)} — {a.patient_name}{a.status === 'checked-in' && a.token_no && <span className="ml-2 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800">Token {a.token_no}{a.called_at ? ' · sent in' : ' · waiting'}</span>}{a.consult_mode === 'video' && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Video</span>}</p>
                       <p className="text-sm text-gray-600">{a.patient_phone ?? 'No phone'} · ID {a.code}{a.reason ? ` · “${a.reason}”` : ''}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

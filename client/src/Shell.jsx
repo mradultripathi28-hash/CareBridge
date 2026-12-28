@@ -5,7 +5,7 @@ import NotificationBell from './NotificationBell.jsx'
 import Assistant from './Assistant.jsx'
 import { Icon } from './icons.jsx'
 
-const ROLE = { patient: 'Patient', doctor: 'Doctor', admin: 'Administrator', lab: 'Laboratory', pharmacist: 'Pharmacy' }
+const ROLE = { patient: 'Patient', doctor: 'Doctor', admin: 'Administrator', lab: 'Laboratory', pharmacist: 'Pharmacy', receptionist: 'Reception' }
 
 // The open section lives in the address (?tab=), so it survives a refresh and can be linked to.
 export function useTab(keys) {

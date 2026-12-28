@@ -34,4 +34,4 @@ export function AuthProvider({ children }) {
   return <AuthCtx.Provider value={{ user, loading, login, loginMfa, register, logout, refresh }}>{children}</AuthCtx.Provider>
 }
 
-export const homeFor = (role) => ({ patient: '/patient', doctor: '/doctor', admin: '/admin', lab: '/lab', pharmacist: '/pharmacy' })[role] ?? '/'
+export const homeFor = (role) => ({ patient: '/patient', doctor: '/doctor', admin: '/admin', lab: '/lab', pharmacist: '/pharmacy', receptionist: '/reception' })[role] ?? '/'

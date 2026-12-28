@@ -44,7 +44,7 @@ assert.ok(routes.length > 80, `parsed ${routes.length} routes`)
 const server = createApp().listen(0)
 const base = `http://localhost:${server.address().port}`
 const login = async (email) => (await (await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'Demo@1234' }) })).json()).token
-const tokens = { patient: await login('patient@carebridge.test'), doctor: await login('doctor@carebridge.test'), admin: await login('admin@carebridge.test'), lab: await login('lab@carebridge.test'), pharmacist: await login('pharmacy@carebridge.test') }
+const tokens = { patient: await login('patient@carebridge.test'), doctor: await login('doctor@carebridge.test'), admin: await login('admin@carebridge.test'), lab: await login('lab@carebridge.test'), pharmacist: await login('pharmacy@carebridge.test'), receptionist: await login('reception@carebridge.test') }
 const hit = async (r, token) => {
   const url = base + r.path.replace(/:\w+/g, '999999')
   const method = r.method === 'ALL' ? 'GET' : r.method

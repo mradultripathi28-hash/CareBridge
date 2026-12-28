@@ -40,8 +40,26 @@ async function insertAppt(patientId, doctorId, date, time, reason, status, mode)
   }
 }
 
-// Patient books for themselves; admin may book on behalf of a patient (walk-in).
-r.post('/', auth('patient', 'admin'), wrap(async (req, res) => {
+// The front desk handles bookings but is not shown why the patient is visiting.
+const DESK = ['admin', 'receptionist']
+const view = (req, a) => (req.user.role === 'receptionist' ? { ...a, reason: undefined } : a)
+
+// Gives the next waiting-room number for this doctor and day. The unique index settles two desks checking in at once.
+async function checkIn(a) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const done = await query(`UPDATE appointments SET status='checked-in', checked_in_at=now(),
+        token_no=coalesce(token_no, (SELECT coalesce(max(token_no),0)+1 FROM appointments WHERE doctor_id=$2 AND date=$3))
+        WHERE id=$1 AND status='confirmed' RETURNING id`, [a.id, a.doctor_id, a.date])
+      if (!done.length) throw new HttpError(409, 'This appointment is no longer waiting for check-in')
+      return
+    } catch (e) { if (!/uniq_queue_token|duplicate key/i.test(e.message)) throw e }
+  }
+  throw new HttpError(409, 'Could not give a token number, please try again')
+}
+
+// Patient books for themselves; the front desk may book on behalf of a patient (walk-in).
+r.post('/', auth('patient', 'admin', 'receptionist'), wrap(async (req, res) => {
   const { doctorId, date, time, reason, patientId } = req.body ?? {}
   const mode = req.body?.mode ?? 'in-person'
   if (!['in-person', 'video'].includes(mode)) throw new HttpError(400, 'mode must be in-person or video')
@@ -49,14 +67,14 @@ r.post('/', auth('patient', 'admin'), wrap(async (req, res) => {
   if (!doc) throw new HttpError(404, 'Doctor not found')
   if (mode === 'video' && !doc.video_enabled) throw new HttpError(400, 'This doctor does not offer video consultations')
   let pid = req.user.id, status = 'pending'
-  if (req.user.role === 'admin') {
+  if (DESK.includes(req.user.role)) {
     if (!(await one(`SELECT id FROM users WHERE id = $1 AND role='patient'`, [toId(patientId)]))) throw new HttpError(400, 'Valid patientId required')
     pid = toId(patientId); status = 'confirmed'
   }
   const a = await insertAppt(pid, doc.id, date, time, reason, status, mode)
   await notify(a.patient_id, 'booking', `Appointment ${a.status}`, `${a.code}: ${a.doctor_name}, ${when(a)}.`)
   await notify(a.doctor_user_id, 'booking', 'New appointment', `${a.patient_name}, ${when(a)}.`)
-  res.status(201).json(a)
+  res.status(201).json(view(req, a))
 }))
 
 r.get('/mine', auth('patient'), wrap(async (req, res) => {
@@ -114,17 +132,17 @@ r.get('/:id/video', auth('patient', 'doctor'), wrap(async (req, res) => {
   res.json({ domain, room: roomName, url: `https://${domain}/${roomName}`, displayName: me.name })
 }))
 
-r.patch('/:id/cancel', auth('patient', 'doctor', 'admin'), wrap(async (req, res) => {
+r.patch('/:id/cancel', auth('patient', 'doctor', 'admin', 'receptionist'), wrap(async (req, res) => {
   const a = await loadFor(req)
   if (['completed', 'cancelled'].includes(a.status)) throw new HttpError(409, `Appointment is already ${a.status}`)
   await query(`UPDATE appointments SET status='cancelled' WHERE id=$1`, [a.id])
   // Tell the other side(s) who did not cancel it.
   if (req.user.id !== a.patient_id) await notify(a.patient_id, 'cancel', 'Appointment cancelled', `${a.code} with ${a.doctor_name}, ${when(a)}.`)
   if (req.user.id !== a.doctor_user_id) await notify(a.doctor_user_id, 'cancel', 'Appointment cancelled', `${a.patient_name}, ${when(a)}.`)
-  res.json(await one(`${APPT_SELECT} WHERE a.id = $1`, [a.id]))
+  res.json(view(req, await one(`${APPT_SELECT} WHERE a.id = $1`, [a.id])))
 }))
 
-r.patch('/:id/reschedule', auth('patient', 'admin'), wrap(async (req, res) => {
+r.patch('/:id/reschedule', auth('patient', 'admin', 'receptionist'), wrap(async (req, res) => {
   const a = await loadFor(req)
   if (!['pending', 'confirmed'].includes(a.status)) throw new HttpError(409, 'Only pending or confirmed appointments can be rescheduled')
   const { date, time } = req.body ?? {}
@@ -139,16 +157,18 @@ r.patch('/:id/reschedule', auth('patient', 'admin'), wrap(async (req, res) => {
   const updated = await one(`${APPT_SELECT} WHERE a.id = $1`, [a.id])
   await notify(a.doctor_user_id, 'reschedule', 'Appointment rescheduled', `${a.patient_name} moved to ${when(updated)}.`)
   if (req.user.id !== a.patient_id) await notify(a.patient_id, 'reschedule', 'Appointment rescheduled', `${a.code} is now ${when(updated)}.`)
-  res.json(updated)
+  res.json(view(req, updated))
 }))
 
-r.patch('/:id/status', auth('doctor', 'admin'), wrap(async (req, res) => {
+r.patch('/:id/status', auth('doctor', 'admin', 'receptionist'), wrap(async (req, res) => {
   const a = await loadFor(req)
   const next = req.body?.status
   if (!(DOCTOR_FLOW[a.status] ?? []).includes(next)) throw new HttpError(409, `Cannot change status from ${a.status} to ${next}`)
-  await query(`UPDATE appointments SET status=$1 WHERE id=$2`, [next, a.id])
+  if (next === 'checked-in' && req.user.role === 'receptionist' && a.date !== todayStr()) throw new HttpError(409, 'Patients can only be checked in on the day of the appointment')
+  if (next === 'checked-in') await checkIn(a)
+  else await query(`UPDATE appointments SET status=$1 WHERE id=$2`, [next, a.id])
   if (next === 'confirmed') await notify(a.patient_id, 'status', 'Appointment confirmed', `${a.code} with ${a.doctor_name}, ${when(a)}.`)
-  res.json(await one(`${APPT_SELECT} WHERE a.id = $1`, [a.id]))
+  res.json(view(req, await one(`${APPT_SELECT} WHERE a.id = $1`, [a.id])))
 }))
 
 export default r

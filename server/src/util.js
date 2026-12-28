@@ -53,7 +53,7 @@ export const apptCode = () => 'APT-' + Math.random().toString(36).slice(2, 8).to
 
 // Shared SELECT for appointments with joined names.
 export const APPT_SELECT = `
-  SELECT a.id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, a.start_time, a.status, a.reason, a.consult_mode,
+  SELECT a.id, a.code, to_char(a.date,'YYYY-MM-DD') AS date, a.start_time, a.status, a.reason, a.consult_mode, a.token_no, a.checked_in_at, a.called_at,
          a.patient_id, p.name AS patient_name, p.phone AS patient_phone,
          a.doctor_id, d.user_id AS doctor_user_id, du.name AS doctor_name, d.speciality, dep.name AS department, d.fee
   FROM appointments a

@@ -16,7 +16,7 @@ async function seedPhase3() {
 // Demo lab technician and pharmacist (idempotent; also added to databases seeded earlier).
 async function seedStaff() {
   const hash = await bcrypt.hash('Demo@1234', 10)
-  for (const [name, email, role] of [['Lab Technician', 'lab@carebridge.test', 'lab'], ['Pharmacist', 'pharmacy@carebridge.test', 'pharmacist']])
+  for (const [name, email, role] of [['Lab Technician', 'lab@carebridge.test', 'lab'], ['Pharmacist', 'pharmacy@carebridge.test', 'pharmacist'], ['Receptionist', 'reception@carebridge.test', 'receptionist']])
     await query(`INSERT INTO users (name,email,password_hash,role) VALUES ($1,$2,$3,$4) ON CONFLICT (email) DO NOTHING`, [name, email, hash, role])
 }
 

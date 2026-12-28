@@ -66,7 +66,7 @@ r.post('/:id/void', auth('admin'), wrap(async (req, res) => {
 }))
 
 // Pay in full. Patients pay online through the provider; admin/reception records offline payments.
-r.post('/:id/pay', auth('patient', 'admin'), wrap(async (req, res) => {
+r.post('/:id/pay', auth('patient', 'admin', 'receptionist'), wrap(async (req, res) => {
   const inv = (await withDetails(await query(`${INV_SELECT} WHERE i.id=$1`, [Number(req.params.id)])))[0]
   if (!inv || (req.user.role === 'patient' && inv.patient_id !== req.user.id)) throw new HttpError(404, 'Invoice not found')
   if (inv.status !== 'unpaid') throw new HttpError(409, `Invoice is already ${inv.status}`)
@@ -82,6 +82,7 @@ r.post('/:id/pay', auth('patient', 'admin'), wrap(async (req, res) => {
     if (!charge.ok) throw new HttpError(402, 'Payment was declined')
     method = 'online'; txnId = charge.txnId
   } else {
+    if (req.user.role === 'receptionist' && inv.payable === 0) throw new HttpError(403, 'An administrator settles fully insured invoices')
     await assertNoPaymentInProgress(inv.id)
     method = String(req.body?.method ?? '')
     if (inv.payable === 0 ? method !== 'insurance' : !['cash', 'card', 'upi'].includes(method))
@@ -99,7 +100,10 @@ r.post('/:id/pay', auth('patient', 'admin'), wrap(async (req, res) => {
     throw e
   }
   await notify(inv.patient_id, 'billing', 'Payment received', `Receipt for ${inv.number}: ₹${inv.payable} paid (${method}).`, { dedupeKey: `paid-${inv.id}`, sms: { template: 'billing', vars: [inv.number, inv.payable] } })
-  res.json((await withDetails(await query(`${INV_SELECT} WHERE i.id=$1`, [inv.id])))[0])
+  if (req.user.role !== 'patient') await audit(req.user.id, 'payment_recorded', 'invoice', inv.id)
+  const paid = (await withDetails(await query(`${INV_SELECT} WHERE i.id=$1`, [inv.id])))[0]
+  // Line items can name medicines and tests, so the desk gets the totals only.
+  res.json(req.user.role === 'receptionist' ? { id: paid.id, number: paid.number, status: paid.status, payable: paid.payable } : paid)
 }))
 
 // ======================= Online payments (Razorpay) =======================

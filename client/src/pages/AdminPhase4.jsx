@@ -7,7 +7,7 @@ import { LabQueue, LabSummary } from './AdminPhase2.jsx'
 import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 import { Pharmacy, PharmacySummary } from './AdminPhase3.jsx'
 
-const ROLE_LABEL = { lab: 'Lab technician', pharmacist: 'Pharmacist' }
+const ROLE_LABEL = { lab: 'Lab technician', pharmacist: 'Pharmacist', receptionist: 'Receptionist' }
 
 export function StaffAdmin() {
   const { data, error, loading, reload } = useFetch('/admin/staff')
@@ -37,7 +37,7 @@ export function StaffAdmin() {
           <div><label className="label" htmlFor="se">Email</label><input id="se" type="email" required className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
           <div><label className="label" htmlFor="sr">Role</label>
             <select id="sr" className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-              <option value="lab">Lab technician</option><option value="pharmacist">Pharmacist</option>
+              <option value="lab">Lab technician</option><option value="pharmacist">Pharmacist</option><option value="receptionist">Receptionist</option>
             </select></div>
           <button className="btn w-full" disabled={busy}>{busy ? 'Sending…' : 'Send invitation'}</button>
         </form>

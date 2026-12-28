@@ -121,20 +121,22 @@ r.get('/patients', wrap(async (req, res) => {
 }))
 
 // Registers a patient at the front desk. They get an e-mail to choose their own password (no password is ever shared).
-r.post('/patients', wrap(async (req, res) => {
-  const { name, email, phone } = req.body ?? {}
+r.post('/patients', wrap(async (req, res) => res.status(201).json(await registerPatient(req.body, req.user.id))))
+
+export async function registerPatient(body, byUserId) {
+  const { name, email, phone } = body ?? {}
   if (!String(name ?? '').trim() || !/^\S+@\S+\.\S+$/.test(email ?? '')) throw new HttpError(400, 'Name and a valid email are required')
   if (phone && !/^[0-9+\-\s]{7,20}$/.test(String(phone))) throw new HttpError(400, 'Enter a valid phone number')
-  const profile = cleanProfile(req.body)
+  const profile = cleanProfile(body)
   if (await one('SELECT id FROM users WHERE email=$1', [email.toLowerCase()])) throw new HttpError(409, 'An account with this email already exists')
   const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 10)
   const [u] = await query(`INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,'patient') RETURNING id,name,email,phone,role,active`,
     [name.trim(), email.toLowerCase(), phone || null, hash])
-  await saveProfile(u.id, profile, req.user.id)
+  await saveProfile(u.id, profile, byUserId)
   await sendResetLink(u, { invite: true })
-  await audit(req.user.id, 'patient_registered', 'user', u.id)
-  res.status(201).json(u)
-}))
+  await audit(byUserId, 'patient_registered', 'user', u.id)
+  return u
+}
 
 // Administrative summary of one patient: contact, demographics, visits and money. Diagnoses and notes are not shown here.
 r.get('/patients/:id', wrap(async (req, res) => {
@@ -246,8 +248,8 @@ r.put('/doctors/:id', wrap(async (req, res) => {
   res.json({ ok: true })
 }))
 
-// ---- Staff accounts (lab technicians, pharmacists). Doctors are managed under /doctors. ----
-const STAFF_ROLES = ['lab', 'pharmacist']
+// ---- Staff accounts (lab technicians, pharmacists, receptionists). Doctors are managed under /doctors. ----
+const STAFF_ROLES = ['lab', 'pharmacist', 'receptionist']
 
 r.get('/staff', wrap(async (_req, res) => {
   res.json(await query(`SELECT id, name, email, phone, role, active, created_at FROM users WHERE role = ANY($1) ORDER BY role, name`, [STAFF_ROLES]))
@@ -257,7 +259,7 @@ r.get('/staff', wrap(async (_req, res) => {
 r.post('/staff', wrap(async (req, res) => {
   const { name, email, phone, role } = req.body ?? {}
   if (!String(name ?? '').trim() || !/^\S+@\S+\.\S+$/.test(email ?? '')) throw new HttpError(400, 'Name and a valid email are required')
-  if (!STAFF_ROLES.includes(role)) throw new HttpError(400, 'Role must be lab or pharmacist')
+  if (!STAFF_ROLES.includes(role)) throw new HttpError(400, 'Role must be lab, pharmacist or receptionist')
   if (await one('SELECT id FROM users WHERE email=$1', [email.toLowerCase()])) throw new HttpError(409, 'Email already in use')
   const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 10)
   const [u] = await query(`INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,$5) RETURNING id,name,email,role,active`,

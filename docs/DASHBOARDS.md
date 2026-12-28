@@ -48,3 +48,11 @@ Added to every dashboard's Account tab, plus `/security`. See `MFA.md`.
 All five dashboards share one shell (`client/src/Shell.jsx`): a sidebar of sections (a drawer on small screens), a top bar with section search, notifications and sign-out, and the open section kept in the address as `?tab=`.
 
 The admin overview reads `GET /admin/dashboard?month=YYYY-MM&period=week|month`: weekly cards with the change against the week before (omitted when there was nothing to compare with), 12 months of appointment outcomes, per-day calendar counts and the most-booked doctors. All figures come from stored rows.
+
+## Reception (`/reception`, role `receptionist`)
+Created by an administrator under **Staff**. Administrators can also use the reception API.
+- **Queue:** today's appointments; confirm, check in (gives a token number per doctor per day), send in, cancel. Refreshes every 30 seconds. Doctors see the token on their schedule.
+- **Walk-in booking, patient registration, phone number updates.**
+- **Payments:** unpaid totals, recorded as cash, card or UPI. Fully insured invoices are settled by an administrator.
+- **Not shown to the desk:** records, health profile, visit reasons, invoice line items, staff, reports and audit log.
+- Not built: a public waiting-room display and printed token slips.

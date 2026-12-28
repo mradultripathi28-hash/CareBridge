@@ -15,6 +15,7 @@ import PatientDashboard from './pages/PatientDashboard.jsx'
 import DoctorDashboard from './pages/DoctorDashboard.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
 import { LabDashboard, PharmacyDashboard } from './pages/AdminPhase4.jsx'
+import { ReceptionDashboard } from './pages/ReceptionDashboard.jsx'
 
 // Role-based route guard.
 function RequireRole({ roles }) {
@@ -74,6 +75,7 @@ export default function App() {
       <Route element={<RequireRole roles={['doctor']} />}><Route path="/doctor" element={<DoctorDashboard />} /></Route>
       <Route element={<RequireRole roles={['admin']} />}><Route path="/admin" element={<AdminDashboard />} /></Route>
       <Route element={<RequireRole roles={['lab']} />}><Route path="/lab" element={<LabDashboard />} /></Route>
+      <Route element={<RequireRole roles={['receptionist']} />}><Route path="/reception" element={<ReceptionDashboard />} /></Route>
       <Route element={<RequireRole roles={['pharmacist']} />}><Route path="/pharmacy" element={<PharmacyDashboard />} /></Route>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
@@ -85,7 +87,7 @@ export default function App() {
         <Route path="/book" element={<Book />} />
         <Route path="/privacy" element={<PrivacyNotice />} />
         <Route element={<RequireRole roles={['patient', 'doctor']} />}><Route path="/video/:id" element={<VideoRoom />} /></Route>
-        <Route element={<RequireRole roles={['patient', 'doctor', 'admin', 'lab', 'pharmacist']} />}><Route path="/security" element={<div className="mx-auto max-w-xl space-y-4"><h1 className="text-2xl font-bold text-brand-dark">Security</h1><TwoStep /></div>} /></Route>
+        <Route element={<RequireRole roles={['patient', 'doctor', 'admin', 'lab', 'pharmacist', 'receptionist']} />}><Route path="/security" element={<div className="mx-auto max-w-xl space-y-4"><h1 className="text-2xl font-bold text-brand-dark">Security</h1><TwoStep /></div>} /></Route>
         <Route path="*" element={<p className="py-20 text-center text-gray-500">Page not found.</p>} />
       </Route>
     </Routes>

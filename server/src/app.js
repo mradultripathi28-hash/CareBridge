@@ -6,6 +6,7 @@ import publicRoutes from './routes/public.js'
 import apptRoutes from './routes/appointments.js'
 import doctorRoutes from './routes/doctor.js'
 import adminRoutes from './routes/admin.js'
+import receptionRoutes from './routes/reception.js'
 import recordRoutes from './routes/records.js'
 import labRoutes from './routes/lab.js'
 import billingRoutes from './routes/billing.js'
@@ -53,6 +54,7 @@ export function createApp() {
   app.use('/api/appointments', apptRoutes)
   app.use('/api/doctor', doctorRoutes)
   app.use('/api/admin', adminRoutes)
+  app.use('/api/reception', receptionRoutes)
   app.use('/api', publicRoutes)
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }))
   // eslint-disable-next-line no-unused-vars

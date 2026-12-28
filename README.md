@@ -26,6 +26,7 @@ Reset demo data: `cd server; npm run seed`.
 | Admin   | admin@carebridge.test    | Demo@1234  |
 | Lab technician | lab@carebridge.test | Demo@1234 |
 | Pharmacist | pharmacy@carebridge.test | Demo@1234 |
+| Receptionist | reception@carebridge.test | Demo@1234 |
 
 Other seeded doctors: rohan@, priya@, imran@, neha@ `carebridge.test` (same password).
 

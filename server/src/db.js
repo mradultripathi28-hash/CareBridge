@@ -241,7 +241,12 @@ export async function migrate() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
     ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('patient','doctor','admin','lab','pharmacist'));
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('patient','doctor','admin','lab','pharmacist','receptionist'));
+    -- Front desk: arrival time, waiting-room token (per doctor per day) and when the patient was called in.
+    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS token_no INT;
+    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
+    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS called_at TIMESTAMPTZ;
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_queue_token ON appointments (doctor_id, date, token_no) WHERE token_no IS NOT NULL;
     ALTER TABLE lab_requests ADD COLUMN IF NOT EXISTS file_key TEXT;
     CREATE INDEX IF NOT EXISTS audit_created ON audit_log (created_at DESC);
     CREATE TABLE IF NOT EXISTS password_resets (

@@ -114,8 +114,8 @@ function Appointments() {
   )
 }
 
-function Walkin({ onClose, onDone }) {
-  const patients = useFetch('/admin/patients')
+export function Walkin({ onClose, onDone, patientsUrl = '/admin/patients' }) {
+  const patients = useFetch(patientsUrl)
   const docs = useFetch('/doctors')
   const [f, setF] = useState({ patientId: '', doctorId: '', date: todayISO(), time: '', reason: '' })
   const [err, setErr] = useState('')

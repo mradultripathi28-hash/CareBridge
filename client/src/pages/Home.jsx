@@ -47,6 +47,7 @@ function Preview() {
 const ROLES = [
   ['patient', 'Patients', 'user', 'Book, follow up and keep everything about your care in one account.', ['Book, reschedule or cancel a visit', 'Prescriptions, records and lab results', 'Invoices and insurance claim status', 'Reminders in your notifications']],
   ['doctor', 'Doctors', 'steth', 'A clear day, with the patient’s history beside the consultation.', ['Day and seven-day schedule', 'Consultation notes, vitals and prescriptions', 'Allergy check while prescribing', 'Availability, time off and follow-ups']],
+  ['receptionist', 'Reception', 'list', 'Keep the front desk moving without opening medical records.', ['Check patients in and give queue tokens', 'Walk-in and phone bookings', 'Register new patients', 'Take payments at the counter']],
   ['admin', 'Administrators', 'chart', 'See what needs attention and run the hospital from one screen.', ['Appointments, patients and staff', 'Billing, payments and insurance claims', 'Reports and monthly statistics', 'Audit log of sensitive actions']],
   ['lab', 'Laboratory', 'flask', 'A work list that moves each test from requested to reported.', ['Requests sent by doctors', 'Overdue work flagged', 'Results filed to the patient record', 'Daily summary']],
   ['pharmacist', 'Pharmacy', 'pill', 'Dispense from the prescription and keep stock honest.', ['Prescriptions waiting to be dispensed', 'Stock levels with reorder warnings', 'Allergy information at hand', 'Dispensing history']],
