@@ -9,7 +9,7 @@ r.get('/departments', wrap(async (_req, res) => {
 }))
 
 const DOCTOR_SELECT = `
-  SELECT d.id, u.name, d.speciality, d.bio, d.fee, d.experience_years, d.video_enabled, d.department_id, dep.name AS department
+  SELECT d.id, u.name, d.speciality, d.bio, d.fee, d.experience_years, d.qualification, d.video_enabled, d.department_id, dep.name AS department
   FROM doctors d JOIN users u ON u.id = d.user_id JOIN departments dep ON dep.id = d.department_id
   WHERE d.active`
 

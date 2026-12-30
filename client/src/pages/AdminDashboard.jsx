@@ -16,7 +16,7 @@ import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 // Sidebar: heading, then [key, label, icon, waiting-count field].
 const NAV = [
   ['Main menu', [['overview', 'Dashboard', 'grid'], ['appointments', 'Appointments', 'calendar', 'appointments_pending'], ['requests', 'Requests', 'inbox', 'requests']]],
-  ['Clinic', [['doctors', 'Doctors', 'steth'], ['patients', 'Patients', 'users'], ['departments', 'Departments', 'building'], ['lab', 'Lab', 'flask', 'lab_waiting'], ['pharmacy', 'Pharmacy', 'pill', 'prescriptions_waiting']]],
+  ['Clinic', [['doctors', 'Doctors', 'steth', 'doctors_waiting'], ['patients', 'Patients', 'users'], ['departments', 'Departments', 'building'], ['lab', 'Lab', 'flask', 'lab_waiting'], ['pharmacy', 'Pharmacy', 'pill', 'prescriptions_waiting']]],
   ['Finance', [['billing', 'Billing', 'money'], ['payments', 'Online payments', 'money'], ['claims', 'Insurance claims', 'shield', 'claims_waiting'], ['reports', 'Reports', 'chart']]],
   ['Administration', [['staff', 'Staff', 'user'], ['messages', 'Messages', 'message'], ['audit', 'Audit log', 'list'], ['system', 'System', 'gear'], ['account', 'Account', 'user']]],
 ]
@@ -49,7 +49,7 @@ export default function AdminDashboard() {
         {tab === 'requests' && <RequestsAdmin onChange={att.reload} />}
         {tab === 'account' && <><NotificationPrefs /><ChangePassword /></>}
         {tab === 'appointments' && <Appointments />}
-        {tab === 'doctors' && <Doctors />}
+        {tab === 'doctors' && <Doctors onChange={att.reload} />}
         {tab === 'departments' && <Departments />}
         {tab === 'patients' && <Patients initial={search} />}
         {tab === 'staff' && <StaffAdmin />}
@@ -148,12 +148,15 @@ export function Walkin({ onClose, onDone, patientsUrl = '/admin/patients' }) {
   )
 }
 
-function Doctors() {
+function Doctors({ onChange }) {
   const { data, error, loading, reload } = useFetch('/admin/doctors')
   const deps = useFetch('/departments')
   const [edit, setEdit] = useState(null)   // null | {} (new) | doctor
   if (loading || error) return <Loading error={error} retry={reload} />
+  const waiting = data.filter((d) => d.approval === 'pending')
   return (
+    <>
+    {waiting.length > 0 && <Applications list={waiting} onDone={() => { reload(); onChange?.() }} />}
     <section className="card">
       <div className="mb-4 flex flex-wrap justify-between gap-2"><h2 className="font-semibold text-brand">Doctors ({data.length})</h2><button className="btn" onClick={() => setEdit({})}>+ Add doctor</button></div>
       <div className="overflow-x-auto">
@@ -165,7 +168,7 @@ function Doctors() {
                 <td className="py-2 pr-3">{d.name}<br /><span className="text-gray-500">{d.email}</span></td>
                 <td className="pr-3">{d.department}<br /><span className="text-gray-500">{d.speciality}</span></td>
                 <td className="pr-3">{inr(d.fee)}</td>
-                <td className="pr-3">{d.active ? 'Active' : <span className="text-gray-400">Inactive</span>}</td>
+                <td className="pr-3">{d.approval === 'pending' ? <span className="text-amber-700">Waiting for approval</span> : d.approval === 'rejected' ? <span className="text-red-700">Rejected</span> : d.active ? 'Active' : <span className="text-gray-400">Inactive</span>}</td>
                 <td className="text-right"><button className="btn-ghost" onClick={() => setEdit(d)}>Edit</button></td>
               </tr>
             ))}
@@ -173,6 +176,45 @@ function Doctors() {
         </table>
       </div>
       {edit && <DoctorForm d={edit} deps={deps.data ?? []} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload() }} />}
+    </section>
+    </>
+  )
+}
+
+// Doctors who signed up themselves. Nothing is checked automatically: verify the registration before approving.
+function Applications({ list, onDone }) {
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const review = async (d, decision) => {
+    let note = ''
+    if (decision === 'reject') {
+      note = window.prompt(`Why is ${d.name}'s application not approved? They will see this.`)?.trim()
+      if (!note) return
+    } else if (!window.confirm(`Publish ${d.name}? Only approve after checking registration ${d.registration_number} with ${d.registration_council}.`)) return
+    setErr(''); setBusy(true)
+    try { await post(`/admin/doctors/${d.id}/review`, { decision, note }); onDone() }
+    catch (e) { setErr(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <section className="card">
+      <h2 className="font-semibold text-brand">Applications waiting ({list.length})</h2>
+      <p className="mb-2 text-sm text-gray-600">Check each registration number with the medical council before approving.</p>
+      <ErrorMsg>{err}</ErrorMsg>
+      <ul>{list.map((d) => (
+        <li key={d.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 py-3 last:border-0">
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold">{d.name}</p>
+            <p className="text-gray-600">{d.email} · {d.phone}</p>
+            <p className="text-gray-600">{d.speciality} · {d.department} · {d.qualification} · {d.experience_years} yrs · {inr(d.fee)}</p>
+            <p>Registration <strong>{d.registration_number}</strong>, {d.registration_council}</p>
+            {d.bio && <p className="text-gray-500">{d.bio}</p>}
+          </div>
+          <div className="flex gap-2">
+            <button className="btn" disabled={busy} onClick={() => review(d, 'approve')}>Approve</button>
+            <button className="btn-danger" disabled={busy} onClick={() => review(d, 'reject')}>Reject</button>
+          </div>
+        </li>
+      ))}</ul>
     </section>
   )
 }
@@ -205,7 +247,7 @@ function DoctorForm({ d, deps, onClose, onDone }) {
         </div>
         <div><label className="label" htmlFor="db">Bio</label><textarea id="db" rows={2} className="input" value={f.bio} onChange={set('bio')} /></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={!!f.video_enabled} onChange={set('video_enabled')} /> Offers video consultations</label>
-        {!isNew && <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={f.active} onChange={set('active')} /> Active (bookable)</label>}
+        {!isNew && (d.approval ?? 'approved') === 'approved' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" className="switch" checked={f.active} onChange={set('active')} /> Active (bookable)</label>}
         <ErrorMsg>{err}</ErrorMsg>
         <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Close</button><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </form>

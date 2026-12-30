@@ -33,6 +33,8 @@ Other seeded doctors: rohan@, priya@, imran@, neha@ `carebridge.test` (same pass
 ## What is in Phase 1
 
 - **Patients:** register, sign in, browse doctors/departments, book with live slots, view / reschedule / cancel.
+- **Doctor sign-up:** a doctor can apply at `/register/doctor`. The listing stays hidden and unbookable until an admin checks the
+  medical registration (by hand, not automatically) and approves it under Admin > Doctors.
 - **Doctors:** day view of appointments, confirm → check in → complete, cancel, edit weekly availability.
 - **Admin:** stats (patients, doctors, today, revenue, by department, 7-day trend), all appointments with filters,
   walk-in booking, doctor and department management, patient search.

@@ -7,13 +7,14 @@ import { useAuth } from '../auth.jsx'
 import { useFetch, Loading, ErrorMsg, StatusBadge, Stat, fmtDate, fmtTime, todayISO, DAYS } from '../ui.jsx'
 import { ChangePassword, NotificationPrefs } from './InsuranceProfile.jsx'
 import { ConsultationModal, HistoryModal } from './Consultation.jsx'
+import DoctorListing from './DoctorListing.jsx'
 
 // Completing a visit happens by finalizing the consultation, not by a status button.
 const NEXT = { pending: [['confirmed', 'Confirm']], confirmed: [['checked-in', 'Check in']], 'checked-in': [] }
 
 const NAV = [
   ['Main menu', [['schedule', 'Appointments', 'calendar'], ['patients', 'My patients', 'users'], ['followups', 'Follow-ups', 'clock'], ['labs', 'Lab requests', 'flask']]],
-  ['My practice', [['availability', 'Availability & time off', 'clock'], ['account', 'Account', 'user']]],
+  ['My practice', [['listing', 'My listing', 'steth'], ['availability', 'Availability & time off', 'clock'], ['account', 'Account', 'user']]],
 ]
 
 export default function DoctorDashboard() {
@@ -22,6 +23,8 @@ export default function DoctorDashboard() {
   const [tab, setTab] = useTab(NAV.flatMap(([, i]) => i.map(([k]) => k)))
   const [view, setView] = useState('day')
   const stats = useFetch('/doctor/stats')
+  const listing = useFetch('/doctor/listing')
+  const approval = listing.data?.approval
   const endDate = (() => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10) })()
   const appts = useFetch(view === 'week' ? `/doctor/appointments?from=${date}&to=${endDate}` : `/doctor/appointments?date=${date}`)
   const [msg, setMsg] = useState('')
@@ -42,6 +45,14 @@ export default function DoctorDashboard() {
   return (
     <Shell tab={tab} onTab={setTab} title={tab === 'schedule' ? 'Doctor dashboard' : NAV.flatMap(([, i]) => i).find(([k]) => k === tab)[1]}
       groups={NAV}>
+      {approval && approval !== 'approved' && (
+        <div role="status" className={`rounded-xl border p-4 text-sm ${approval === 'rejected' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <p className="font-semibold">{approval === 'rejected' ? 'Your listing was not approved' : 'Your listing is waiting for approval'}</p>
+          <p>{approval === 'rejected' ? `${listing.data.review_note} Correct the details and resubmit.` : 'Patients cannot see or book you yet. You can set your availability in the meantime.'}</p>
+          {tab !== 'listing' && <button className="btn-ghost mt-2" onClick={() => setTab('listing')}>Open my listing</button>}
+        </div>
+      )}
+
       {tab === 'schedule' && stats.data && (
         <div className="grid gap-4 sm:grid-cols-4">
           <Stat label="Today's appointments" value={stats.data.today} />
@@ -85,7 +96,8 @@ export default function DoctorDashboard() {
               </ul>
             )}
         </section>
-      ) : tab === 'labs' ? <DoctorLabs /> : tab === 'patients' ? <MyPatients onHistory={setHistory} /> : tab === 'followups' ? <FollowUps onHistory={setHistory} /> : tab === 'account' ? <><DoctorProfile /><NotificationPrefs /><ChangePassword /></> : <><Availability /><TimeOff /></>}
+      ) : tab === 'listing' ? (listing.data ? <DoctorListing key={approval} listing={listing.data} onSaved={listing.reload} /> : <Loading error={listing.error} retry={listing.reload} />)
+        : tab === 'labs' ? <DoctorLabs /> : tab === 'patients' ? <MyPatients onHistory={setHistory} /> : tab === 'followups' ? <FollowUps onHistory={setHistory} /> : tab === 'account' ? <><DoctorProfile /><NotificationPrefs /><ChangePassword /></> : <><Availability /><TimeOff /></>}
       {consult && <ConsultationModal appt={consult} onClose={() => setConsult(null)} onDone={() => { setConsult(null); appts.reload(); stats.reload() }} />}
       {history && <HistoryModal appt={history} onClose={() => setHistory(null)} />}
     </Shell>

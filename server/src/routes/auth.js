@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { createHash } from 'node:crypto'
-import { one, query } from '../db.js'
+import { one, query, tx } from '../db.js'
+import { cleanListing } from '../listing.js'
 import { HttpError, wrap, signToken, auth, JWT_SECRET } from '../util.js'
 import { rateLimit, loginGuard } from '../security.js'
-import { audit, sendResetLink } from '../services.js'
+import { audit, notify, sendResetLink } from '../services.js'
 import { PURPOSES } from '../consent.js'
 import jwt from 'jsonwebtoken'
 import { mfaInfo } from '../mfa.js'
@@ -22,7 +23,7 @@ const checkPassword = (p) => {
 }
 export const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, abha_number: u.abha_number, abha_address: u.abha_address })
 
-// Public registration always creates a patient; doctors/admins are created by admins.
+// Public registration here always creates a patient. Doctors apply at /register-doctor; staff and admins are created by admins.
 r.post('/register', authLimit, wrap(async (req, res) => {
   const { name, email, phone, password } = req.body ?? {}
   if (!name?.trim() || !/^\S+@\S+\.\S+$/.test(email ?? '')) throw new HttpError(400, 'Name and a valid email are required')
@@ -34,6 +35,37 @@ r.post('/register', authLimit, wrap(async (req, res) => {
     `INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,'patient') RETURNING *`,
     [name.trim(), email.toLowerCase(), phone ?? null, hash])
   if (req.body?.consent === true) await query(`INSERT INTO consents (user_id, purpose, version, granted) VALUES ($1,'privacy_notice',$2,true)`, [u.id, PURPOSES.privacy_notice.version])
+  res.status(201).json({ token: signToken(u), user: publicUser(u) })
+}))
+
+// Doctor self sign-up. The account can sign in at once, but it is not listed or bookable until an administrator
+// has checked the registration details and approved it. Those details are NOT verified automatically.
+r.post('/register-doctor', authLimit, wrap(async (req, res) => {
+  const b = req.body ?? {}
+  const name = String(b.name ?? '').trim()
+  const email = String(b.email ?? '').toLowerCase()
+  if (!name || name.length > 100 || !/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Name and a valid email are required')
+  if (!/^[0-9+\-\s]{7,20}$/.test(String(b.phone ?? ''))) throw new HttpError(400, 'Enter a valid phone number')
+  checkPassword(b.password)
+  if (b.consent !== true) throw new HttpError(400, 'Please accept the declaration to continue')
+  const f = await cleanListing(b)
+  if (await one('SELECT id FROM users WHERE email = $1', [email])) throw new HttpError(409, 'An account with this email already exists')
+  const hash = await bcrypt.hash(b.password, 10)
+  const u = await tx(async (q) => {
+    const [u] = await q(`INSERT INTO users (name,email,phone,password_hash,role) VALUES ($1,$2,$3,$4,'doctor') RETURNING *`,
+      [/^dr\.?\s/i.test(name) ? name : `Dr. ${name}`, email, String(b.phone).trim(), hash])
+    const [d] = await q(`INSERT INTO doctors (user_id,department_id,speciality,qualification,registration_number,registration_council,bio,fee,experience_years,video_enabled,active,approval)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,false,'pending') RETURNING id`,
+      [u.id, f.department_id, f.speciality, f.qualification, f.registration_number, f.registration_council, f.bio, f.fee, f.experience_years, f.video_enabled])
+    // Same starting hours as an administrator-added doctor; editable from the dashboard.
+    for (const wd of [1, 2, 3, 4, 5])
+      await q(`INSERT INTO availability (doctor_id,weekday,start_time,end_time,slot_minutes) VALUES ($1,$2,'09:00','13:00',30)`, [d.id, wd])
+    await q(`INSERT INTO consents (user_id, purpose, version, granted) VALUES ($1,'privacy_notice',$2,true)`, [u.id, PURPOSES.privacy_notice.version])
+    return u
+  })
+  await audit(u.id, 'doctor_applied', 'user', u.id)
+  for (const a of await query(`SELECT id FROM users WHERE role='admin' AND active`))
+    await notify(a.id, 'request', 'New doctor application', `${u.name} applied to be listed. Review it under Doctors.`)
   res.status(201).json({ token: signToken(u), user: publicUser(u) })
 }))
 

@@ -144,7 +144,7 @@ export function Register() {
   }
   return (
     <AuthCard page="Sign up" heading="Create Account" tagline={tagline}
-      footer={<>Already have an account? <Link className="font-semibold text-brand" to="/login">Log in</Link></>}>
+      footer={<>Already have an account? <Link className="font-semibold text-brand" to="/login">Log in</Link><br />Are you a doctor? <Link className="font-semibold text-brand" to="/register/doctor">List your practice</Link></>}>
           <form onSubmit={submit} className="space-y-3">
             <ErrorMsg>{err}</ErrorMsg>
             <div><label className="sr-only" htmlFor="name">Full name</label><input id="name" required autoComplete="name" placeholder="Full Name" className={line} value={f.name} onChange={set('name')} /></div>

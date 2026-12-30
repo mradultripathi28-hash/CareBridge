@@ -36,6 +36,7 @@ r.get('/stats', wrap(async (_req, res) => {
 r.get('/attention', wrap(async (_req, res) => {
   const s = await one(`SELECT
       (SELECT count(*) FROM account_requests WHERE status='open')::int AS requests,
+      (SELECT count(*) FROM doctors WHERE approval='pending')::int AS doctors_waiting,
       (SELECT count(*) FROM appointments WHERE status='pending' AND date >= current_date)::int AS appointments_pending,
       (SELECT count(*) FROM insurance_claims WHERE status='submitted')::int AS claims_waiting,
       (SELECT count(*) FROM lab_requests WHERE status='requested')::int AS lab_waiting,
@@ -203,7 +204,7 @@ r.delete('/departments/:id', wrap(async (req, res) => {
 // Doctors (admin also sees inactive ones)
 r.get('/doctors', wrap(async (_req, res) => {
   res.json(await query(`SELECT d.id, u.name, u.email, u.phone, d.speciality, d.bio, d.fee, d.experience_years, d.active, d.video_enabled,
-      d.department_id, dep.name AS department
+      d.department_id, dep.name AS department, d.approval, d.qualification, d.registration_number, d.registration_council, d.review_note
     FROM doctors d JOIN users u ON u.id=d.user_id JOIN departments dep ON dep.id=d.department_id ORDER BY u.name`))
 }))
 
@@ -242,9 +243,24 @@ r.put('/doctors/:id', wrap(async (req, res) => {
   if (!d) throw new HttpError(404, 'Not found')
   await tx(async (q) => {
     await q('UPDATE users SET name=$1, phone=$2 WHERE id=$3', [b.name.trim(), b.phone ?? null, d.user_id])
-    await q(`UPDATE doctors SET department_id=$1, speciality=$2, bio=$3, fee=$4, experience_years=$5, active=$6, video_enabled=$7 WHERE id=$8`,
+    await q(`UPDATE doctors SET department_id=$1, speciality=$2, bio=$3, fee=$4, experience_years=$5, active=($6 AND approval='approved'), video_enabled=$7 WHERE id=$8`,
       [Number(b.department_id), b.speciality ?? '', b.bio ?? '', Number(b.fee), Number(b.experience_years) || 0, b.active !== false, b.video_enabled === true, Number(req.params.id)])
   })
+  res.json({ ok: true })
+}))
+
+// Self sign-ups: approving publishes the listing; rejecting keeps it hidden and tells the doctor why.
+r.post('/doctors/:id/review', wrap(async (req, res) => {
+  const decision = req.body?.decision
+  if (!['approve', 'reject'].includes(decision)) throw new HttpError(400, 'decision must be approve or reject')
+  const note = String(req.body?.note ?? '').trim().slice(0, 500)
+  if (decision === 'reject' && !note) throw new HttpError(400, 'Please give the doctor a reason')
+  const ok = decision === 'approve'
+  const d = await one(`UPDATE doctors SET approval=$1, active=$2, review_note=$3 WHERE id=$4 AND approval='pending' RETURNING id, user_id`,
+    [ok ? 'approved' : 'rejected', ok, ok ? '' : note, toId(req.params.id)])
+  if (!d) throw new HttpError(409, 'There is no application waiting for this doctor')
+  await audit(req.user.id, ok ? 'doctor_approved' : 'doctor_rejected', 'doctor', d.id)
+  await notify(d.user_id, 'request', ok ? 'Your listing is approved' : 'Your listing was not approved', ok ? 'Patients can now find and book you.' : note)
   res.json({ ok: true })
 }))
 

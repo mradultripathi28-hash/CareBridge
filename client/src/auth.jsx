@@ -28,10 +28,11 @@ export function AuthProvider({ children }) {
   }
   const loginMfa = async (mfaToken, body) => finish(await post('/auth/mfa/login', { mfaToken, ...body }))
   const register = async (form) => finish(await post('/auth/register', form))
+  const registerDoctor = async (form) => finish(await post('/auth/register-doctor', form))
   // Saves the patient's profile and updates the signed-in user.
   const refresh = async (profile) => { const r = await put('/auth/profile', profile); setUser(r.user); return r.user }
 
-  return <AuthCtx.Provider value={{ user, loading, login, loginMfa, register, logout, refresh }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ user, loading, login, loginMfa, register, registerDoctor, logout, refresh }}>{children}</AuthCtx.Provider>
 }
 
 export const homeFor = (role) => ({ patient: '/patient', doctor: '/doctor', admin: '/admin', lab: '/lab', pharmacist: '/pharmacy', receptionist: '/reception' })[role] ?? '/'

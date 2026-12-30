@@ -298,6 +298,13 @@ export async function migrate() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS doctor_time_off_idx ON doctor_time_off (doctor_id, from_date, to_date);
+    -- Doctor self sign-up. A listing stays hidden and unbookable (active=false) until an administrator approves it.
+    -- Doctors that already existed, or are added by an administrator, count as approved.
+    ALTER TABLE doctors ADD COLUMN IF NOT EXISTS approval TEXT NOT NULL DEFAULT 'approved' CHECK (approval IN ('pending','approved','rejected'));
+    ALTER TABLE doctors ADD COLUMN IF NOT EXISTS qualification TEXT NOT NULL DEFAULT '';
+    ALTER TABLE doctors ADD COLUMN IF NOT EXISTS registration_number TEXT NOT NULL DEFAULT '';
+    ALTER TABLE doctors ADD COLUMN IF NOT EXISTS registration_council TEXT NOT NULL DEFAULT '';
+    ALTER TABLE doctors ADD COLUMN IF NOT EXISTS review_note TEXT NOT NULL DEFAULT '';
     -- Earlier versions of a lab result that was corrected after publication (kept, never overwritten).
     CREATE TABLE IF NOT EXISTS lab_result_history (
       id SERIAL PRIMARY KEY,

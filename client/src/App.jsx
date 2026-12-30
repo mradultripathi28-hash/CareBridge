@@ -9,6 +9,7 @@ import Home from './pages/Home.jsx'
 import Doctors from './pages/Doctors.jsx'
 import { Login, Register, ForgotPassword, ResetPassword } from './pages/AuthPages.jsx'
 import Book from './pages/Book.jsx'
+import DoctorSignup from './pages/DoctorSignup.jsx'
 import PrivacyNotice from './pages/PrivacyNotice.jsx'
 import { TwoStep } from './pages/TwoStep.jsx'
 import PatientDashboard from './pages/PatientDashboard.jsx'
@@ -82,6 +83,7 @@ export default function App() {
         <Route path="/doctors" element={<Doctors />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/register/doctor" element={<DoctorSignup />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/book" element={<Book />} />

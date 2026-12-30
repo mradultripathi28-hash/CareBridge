@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { query, one, tx } from '../db.js'
 import { HttpError, wrap, auth, toId, isDate, isTime, todayStr, APPT_SELECT } from '../util.js'
 import { audit, notify } from '../services.js'
+import { cleanListing } from '../listing.js'
 
 const r = Router()
 r.use(auth('doctor'))
@@ -33,6 +34,26 @@ r.get('/stats', wrap(async (req, res) => {
            count(DISTINCT patient_id)::int AS patients
     FROM appointments WHERE doctor_id = $1`, [req.doctorId, todayStr()])
   res.json(s)
+}))
+
+// The doctor's own listing application. Editable until approved; after that the clinic controls department and fee.
+const LISTING = `SELECT d.approval, d.review_note, d.active, d.department_id, d.speciality, d.qualification, d.registration_number, d.registration_council,
+  d.bio, d.fee, d.experience_years, d.video_enabled FROM doctors d WHERE d.id=$1`
+r.get('/listing', wrap(async (req, res) => {
+  res.json(await one(LISTING, [req.doctorId]))
+}))
+r.put('/listing', wrap(async (req, res) => {
+  const cur = await one('SELECT approval FROM doctors WHERE id=$1', [req.doctorId])
+  if (cur.approval === 'approved') throw new HttpError(409, 'Your listing is approved. Contact the clinic to change these details.')
+  const f = await cleanListing(req.body)
+  await query(`UPDATE doctors SET department_id=$1, speciality=$2, qualification=$3, registration_number=$4, registration_council=$5, bio=$6, fee=$7,
+      experience_years=$8, video_enabled=$9, approval='pending', review_note='' WHERE id=$10 AND approval <> 'approved'`,
+    [f.department_id, f.speciality, f.qualification, f.registration_number, f.registration_council, f.bio, f.fee, f.experience_years, f.video_enabled, req.doctorId])
+  await audit(req.user.id, 'doctor_applied', 'doctor', req.doctorId)
+  if (cur.approval === 'rejected')
+    for (const a of await query(`SELECT id FROM users WHERE role='admin' AND active`))
+      await notify(a.id, 'request', 'Doctor application resubmitted', 'A doctor corrected their application. Review it under Doctors.')
+  res.json(await one(LISTING, [req.doctorId]))
 }))
 
 // The doctor's own public profile (what patients see when choosing a doctor). Fee and department stay with the admin.
