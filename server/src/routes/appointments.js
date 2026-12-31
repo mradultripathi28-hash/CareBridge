@@ -58,7 +58,7 @@ async function checkIn(a) {
   throw new HttpError(409, 'Could not give a token number, please try again')
 }
 
-// Patient books for themselves; the front desk may book on behalf of a patient (walk-in).
+// Patient books for themselves; the front desk may book on behalf of a patient (walk-in). Every booking starts pending.
 r.post('/', auth('patient', 'admin', 'receptionist'), wrap(async (req, res) => {
   const { doctorId, date, time, reason, patientId } = req.body ?? {}
   const mode = req.body?.mode ?? 'in-person'
@@ -69,7 +69,7 @@ r.post('/', auth('patient', 'admin', 'receptionist'), wrap(async (req, res) => {
   let pid = req.user.id, status = 'pending'
   if (DESK.includes(req.user.role)) {
     if (!(await one(`SELECT id FROM users WHERE id = $1 AND role='patient'`, [toId(patientId)]))) throw new HttpError(400, 'Valid patientId required')
-    pid = toId(patientId); status = 'confirmed'
+    pid = toId(patientId)   // stays pending: only the doctor confirms
   }
   const a = await insertAppt(pid, doc.id, date, time, reason, status, mode)
   await notify(a.patient_id, 'booking', `Appointment ${a.status}`, `${a.code}: ${a.doctor_name}, ${when(a)}.`)
@@ -148,21 +148,23 @@ r.patch('/:id/reschedule', auth('patient', 'admin', 'receptionist'), wrap(async 
   const { date, time } = req.body ?? {}
   await assertSlotFree(a.doctor_id, date, time)
   try {
-    await query(`UPDATE appointments SET date=$1, start_time=$2 WHERE id=$3`, [date, time, a.id])
+    // The doctor confirmed the old time, not this one, so it goes back to pending.
+    await query(`UPDATE appointments SET date=$1, start_time=$2, status='pending' WHERE id=$3`, [date, time, a.id])
   } catch (e) {
     if (isDup(e)) throw new HttpError(409, 'That slot was just taken, please pick another')
     throw e
   }
   await query(`UPDATE appointments SET reminder_sent = false WHERE id=$1`, [a.id])
   const updated = await one(`${APPT_SELECT} WHERE a.id = $1`, [a.id])
-  await notify(a.doctor_user_id, 'reschedule', 'Appointment rescheduled', `${a.patient_name} moved to ${when(updated)}.`)
-  if (req.user.id !== a.patient_id) await notify(a.patient_id, 'reschedule', 'Appointment rescheduled', `${a.code} is now ${when(updated)}.`)
+  await notify(a.doctor_user_id, 'reschedule', 'Appointment rescheduled', `${a.patient_name} moved to ${when(updated)}. Please confirm the new time.`)
+  if (req.user.id !== a.patient_id) await notify(a.patient_id, 'reschedule', 'Appointment rescheduled', `${a.code} is now ${when(updated)}, waiting for the doctor to confirm.`)
   res.json(view(req, updated))
 }))
 
 r.patch('/:id/status', auth('doctor', 'admin', 'receptionist'), wrap(async (req, res) => {
   const a = await loadFor(req)
   const next = req.body?.status
+  if (next === 'confirmed' && req.user.role !== 'doctor') throw new HttpError(403, 'Only the doctor can confirm an appointment')
   if (!(DOCTOR_FLOW[a.status] ?? []).includes(next)) throw new HttpError(409, `Cannot change status from ${a.status} to ${next}`)
   if (next === 'checked-in' && req.user.role === 'receptionist' && a.date !== todayStr()) throw new HttpError(409, 'Patients can only be checked in on the day of the appointment')
   if (next === 'checked-in') await checkIn(a)

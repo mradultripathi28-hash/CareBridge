@@ -80,7 +80,7 @@ function Queue() {
       </dl>
       {table('Waiting room', waiting, 'Nobody is waiting.', (a) => <button className="btn" disabled={busy} onClick={() => act(() => post(`/reception/call/${a.id}`, {}))}>Send in</button>)}
       {table('Due to arrive', by('due'), 'No more arrivals expected.', (a) => <>
-        {a.status === 'pending' && <button className="btn-ghost" disabled={busy} onClick={() => status(a, 'confirmed')}>Confirm</button>}
+        {a.status === 'pending' && <span className="text-sm text-gray-500">Waiting for doctor</span>}
         {a.status === 'confirmed' && <button className="btn" disabled={busy} onClick={() => status(a, 'checked-in')}>Check in</button>}
         <button className="btn-danger" disabled={busy} onClick={() => cancel(a)}>Cancel</button>
       </>)}

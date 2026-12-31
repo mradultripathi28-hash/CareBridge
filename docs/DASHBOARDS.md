@@ -51,7 +51,7 @@ The admin overview reads `GET /admin/dashboard?month=YYYY-MM&period=week|month`:
 
 ## Reception (`/reception`, role `receptionist`)
 Created by an administrator under **Staff**. Administrators can also use the reception API.
-- **Queue:** today's appointments; confirm, check in (gives a token number per doctor per day), send in, cancel. Refreshes every 30 seconds. Doctors see the token on their schedule.
+- **Queue:** today's appointments; only the doctor can confirm one (staff bookings and rescheduled visits wait as pending); check in (gives a token number per doctor per day), send in, cancel. Refreshes every 30 seconds. Doctors see the token on their schedule.
 - **Walk-in booking, patient registration, phone number updates.**
 - **Payments:** unpaid totals, recorded as cash, card or UPI. Fully insured invoices are settled by an administrator.
 - **Not shown to the desk:** records, health profile, visit reasons, invoice line items, staff, reports and audit log.

@@ -45,6 +45,16 @@ try {
   assert.equal((await call('PATCH', `/appointments/${later}/status`, { status: 'checked-in' }, desk)).status, 409)
   t('check-in gives tokens in order, only on the day, without showing the visit reason')
 
+  const future = new Date(Date.now() + 14 * 864e5); while ([0, 6].includes(future.getUTCDay())) future.setUTCDate(future.getUTCDate() + 1)
+  const on = future.toISOString().slice(0, 10)
+  const booked = await call('POST', '/appointments', { doctorId, patientId: reg.body.id, date: on, time: '09:00' }, desk)
+  assert.equal(booked.status, 201); assert.equal(booked.body.status, 'pending')
+  for (const staff of [desk, admin]) assert.equal((await call('PATCH', `/appointments/${booked.body.id}/status`, { status: 'confirmed' }, staff)).status, 403)
+  assert.equal((await call('PATCH', `/appointments/${booked.body.id}/status`, { status: 'confirmed' }, doctor)).body.status, 'confirmed')
+  const moved = await call('PATCH', `/appointments/${booked.body.id}/reschedule`, { date: on, time: '09:30' }, admin)
+  assert.equal(moved.body.status, 'pending')
+  t('only the doctor confirms; staff bookings and moved appointments wait as pending')
+
   const day = (await call('GET', '/reception/today', null, desk)).body
   assert.ok(!JSON.stringify(day).includes('private complaint'))
   assert.equal((await call('POST', `/reception/call/${a}`, {}, desk)).status, 200)

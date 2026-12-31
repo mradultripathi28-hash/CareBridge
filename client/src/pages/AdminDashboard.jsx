@@ -61,7 +61,8 @@ export default function AdminDashboard() {
   )
 }
 
-const NEXT = { pending: [['confirmed', 'Confirm']], confirmed: [['checked-in', 'Check in']], 'checked-in': [] }
+// Only the doctor confirms an appointment; here a pending one is just shown as waiting.
+const NEXT = { confirmed: [['checked-in', 'Check in']] }
 
 function Appointments() {
   const [date, setDate] = useState('')
@@ -100,6 +101,7 @@ function Appointments() {
                   <td className="pr-3">{a.doctor_name}<br /><span className="text-gray-500">{a.department}</span></td>
                   <td className="pr-3"><StatusBadge status={a.status} /></td>
                   <td className="space-x-2 text-right whitespace-nowrap">
+                    {a.status === 'pending' && <span className="text-gray-500">Waiting for doctor</span>}
                     {(NEXT[a.status] ?? []).map(([s, l]) => <button key={s} className="btn-ghost" onClick={() => act(a, s)}>{l}</button>)}
                     {['pending', 'confirmed'].includes(a.status) && <button className="btn-danger" onClick={() => cancel(a)}>Cancel</button>}
                   </td>
@@ -141,7 +143,7 @@ export function Walkin({ onClose, onDone, patientsUrl = '/admin/patients' }) {
         <ErrorMsg>{err}</ErrorMsg>
         <div className="flex justify-end gap-2">
           <button className="btn-ghost" onClick={onClose}>Close</button>
-          <button className="btn" disabled={!f.patientId || !f.doctorId || !f.time || busy} onClick={save}>{busy ? 'Booking…' : 'Book (confirmed)'}</button>
+          <button className="btn" disabled={!f.patientId || !f.doctorId || !f.time || busy} onClick={save}>{busy ? 'Booking…' : 'Book'}</button>
         </div>
       </div>
     </Modal>

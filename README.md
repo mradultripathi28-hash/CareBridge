@@ -39,7 +39,7 @@ Other seeded doctors: rohan@, priya@, imran@, neha@ `carebridge.test` (same pass
 - **Admin:** stats (patients, doctors, today, revenue, by department, 7-day trend), all appointments with filters,
   walk-in booking, doctor and department management, patient search.
 - **Booking rules:** slots generated from doctor schedules; double booking blocked server-side by a partial unique
-  index (safe under concurrent requests); no past dates; statuses pending → confirmed → checked-in → completed / cancelled.
+  index (safe under concurrent requests); no past dates; statuses pending → confirmed → checked-in → completed / cancelled. Only the doctor can confirm.
 - **Security:** bcrypt password hashing, JWT sessions (8 h), role checks on every protected route, ownership checks
   on appointments, generic login errors.
 
